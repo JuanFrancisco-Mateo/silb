@@ -44,6 +44,7 @@
 - Ejecutar los dos contra un cargo y un toolchain de Linux de verdad (hace falta
   instalar cargo/cmake, fuera de alcance: la regla de no usar sudo choca con el
   usuario del agente).
-- Empaquetado nativo de Linux (PKGBUILD de AUR / flatpak / AppImage) NO
-  empezado en esta parte: packaging/silb.iss aquí es solo informativo y
-  se queda intacto.
+- Empaquetado nativo de Linux: resuelto en la 0.9.1 con AppImage y tar.gz
+  (scripts/build-appimage.sh), compilando dentro de Ubuntu 22.04 con
+  scripts/build-linux-docker.sh para que el binario pida glibc 2.35 y no 2.39.
+  PKGBUILD de AUR y flatpak siguen sin hacer.

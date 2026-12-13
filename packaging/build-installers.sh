@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Empaquetado de Silb en tres piezas: runtime CUDA (asset FIJO, se sube una sola
-# vez), pack CUDA (solo el exe, ~50 MB por versión) y el instalador online, que ya
-# lleva dentro las dos URLs y los dos hashes.
+# Empaquetado de Silb en cuatro piezas: runtime CUDA (asset FIJO, se sube una sola
+# vez), pack CUDA (solo el exe, ~30 MB por versión), instalador normal (lleva CPU y
+# Vulkan dentro) e instalador ONLINE TOTAL (no lleva binarios: los baja al instalar).
+# El offline se compila aparte con /DMyOffline.
 #
 #   bash packaging/build-installers.sh [version]
 #
@@ -15,12 +16,16 @@
 #   silb-cuda-runtime-12.exe + .sha256  las 772 MB de DLL (asset fijo: solo se
 #                                       recompila si falta; no cambia por versión)
 #   silb-cuda-pack-<v>.exe + .sha256    solo el exe CUDA, lo que cambia por versión
+#   silb-cpu-<v>.exe + .sha256          binario CPU suelto (lo baja el online total)
+#   silb-vulkan-<v>.exe + .sha256       binario Vulkan suelto (idem)
 #   silb-<v>-setup.exe                  el instalador normal (~21 MB: lleva CPU y
 #                                       Vulkan dentro; CUDA llega como descarga)
+#   silb-<v>-online-setup.exe           el online total (~2 MB: baja el binario que
+#                                       toque, comprobando su SHA-256)
 # PACKURL=... sobreescribe la URL que se incrusta (por defecto, la del release).
 set -euo pipefail
 
-VERSION="${1:-0.9.0}"
+VERSION="${1:-0.9.1}"
 ISCC="${ISCC:-${LOCALAPPDATA:-$HOME/AppData/Local}/Programs/Inno Setup 6/ISCC.exe}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/packaging/Output"
@@ -55,11 +60,28 @@ echo "==> pack CUDA (solo el exe: las DLL las pone el runtime)"
 sha256sum "$OUT/$PACK" > "$OUT/$PACK.sha256"
 SHA="$(cut -d' ' -f1 "$OUT/$PACK.sha256")"
 
-echo "==> instalador online con los dos hashes incrustados"
+# Binarios sueltos que descarga el instalador online total: los mismos bytes que el
+# instalador normal lleva dentro, pero publicados sin comprimir.
+echo "==> binarios sueltos para el instalador online total"
+cp -f packaging/build/silb-cpu.exe "$OUT/silb-cpu-$VERSION.exe"
+cp -f packaging/build/silb-vulkan.exe "$OUT/silb-vulkan-$VERSION.exe"
+sha256sum "$OUT/silb-cpu-$VERSION.exe" > "$OUT/silb-cpu-$VERSION.exe.sha256"
+sha256sum "$OUT/silb-vulkan-$VERSION.exe" > "$OUT/silb-vulkan-$VERSION.exe.sha256"
+CSHA="$(cut -d' ' -f1 "$OUT/silb-cpu-$VERSION.exe.sha256")"
+VSHA="$(cut -d' ' -f1 "$OUT/silb-vulkan-$VERSION.exe.sha256")"
+
+echo "==> instalador normal (CPU y Vulkan dentro) con los hashes de descarga"
 "$ISCC" "/DWHISPR_VERSION=$VERSION" "/DPACKURL=$PACKURL" "/DPACKSHA256=$SHA" \
   "/DRUNTIMESHA256=$RTSHA" packaging/silb.iss
+
+echo "==> instalador online total (no lleva ningún binario)"
+"$ISCC" '/DMyThin' "/DWHISPR_VERSION=$VERSION" "/DPACKURL=$PACKURL" "/DPACKSHA256=$SHA" \
+  "/DCPUSHA256=$CSHA" "/DVULKANSHA256=$VSHA" "/DRUNTIMESHA256=$RTSHA" packaging/silb.iss
 
 echo
 echo "runtime:    $(stat -c '%s' "$RT") B  sha256 $RTSHA"
 echo "pack:       $(stat -c '%s' "$OUT/$PACK") B  sha256 $SHA"
-echo "instalador: $(stat -c '%s' "$OUT/silb-$VERSION-setup.exe") B"
+echo "cpu suelto: $(stat -c '%s' "$OUT/silb-cpu-$VERSION.exe") B  sha256 $CSHA"
+echo "vulkan:     $(stat -c '%s' "$OUT/silb-vulkan-$VERSION.exe") B  sha256 $VSHA"
+echo "normal:     $(stat -c '%s' "$OUT/silb-$VERSION-setup.exe") B"
+echo "online:     $(stat -c '%s' "$OUT/silb-$VERSION-online-setup.exe") B"

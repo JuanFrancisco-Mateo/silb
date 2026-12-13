@@ -262,11 +262,48 @@ Lo decide la **presencia de un define** (ISPP no compara bien texto con número)
 "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" /Q /DMyPack packaging\silb.iss
 ```
 
-Los cuatro se encadenan con `bash packaging/build-installers.sh [version]`: runtime
-(si falta) → `.sha256` → pack → `.sha256` → instalador online con los dos hashes
-ya puestos. **Si se reconstruye el pack o el runtime, hay que recompilar el
-online**: la URL y el hash van dentro y un hash viejo da "El hash del archivo es
-incorrecto" y cae a CPU.
+Los cinco se encadenan con `bash packaging/build-installers.sh [version]`: runtime
+(si falta) → `.sha256` → pack → `.sha256` → binarios sueltos de CPU y Vulkan →
+`.sha256` → instalador normal con los hashes y la URL ya puestos → instalador
+online total con los cuatro hashes. **Si se reconstruye el pack o el runtime, hay
+que recompilar el online**: la URL y el hash van dentro y un hash viejo da "El
+hash del archivo es incorrecto" y cae a CPU.
+
+#### Cuarto artefacto: el instalador online total (0.9.1)
+
+Desde la 0.9.1 hay un cuarto fichero para probar el camino de la 1.0 sin quitar
+nada: `silb-<v>-online-setup.exe` (9,73 MiB) **no lleva ningún binario de la
+app**. Los builds se publican sueltos como assets del release
+(`silb-cpu-<v>.exe` 23,7 MB, `silb-vulkan-<v>.exe` 79,9 MB y el
+`silb-cuda-pack-<v>.exe` de siempre, 30,5 MB) y el instalador baja el que toque
+tras detectar la GPU:
+
+- **CPU, o GPU AMD/Intel**: descarga el exe suelto y lo copia a `{app}\silb.exe`.
+- **GPU NVIDIA**: descarga el runtime fijo (solo si `{app}` no tiene ya las DLL) y
+  el pack, y los aplica igual que el instalador normal.
+
+El SHA-256 de cada descarga es obligatorio y se incrusta al compilar, con
+`/DMyThin`:
+
+```cmd
+ISCC.exe /Q /DMyThin /DWHISPR_VERSION=0.9.1 /DPACKSHA256=<h> /DCPUSHA256=<h> ^
+         /DVULKANSHA256=<h> /DRUNTIMESHA256=<h> packaging\silb.iss
+```
+
+Diferencia con el normal: **aquí la descarga no es opcional**. Sin binario no hay
+app, así que un 404, un hash que no cuadra o una cancelación paran la instalación
+(código de salida distinto de 0) con el mensaje `OnlineFail`, que manda al
+instalador sin conexión. El normal sigue sin abortar nunca: se queda en CPU.
+
+Para probarlo sin publicar nada hay parámetros de URL y hash en la línea de
+comandos (`/CPUURL`, `/VULKANURL`, `/PACKURL`, `/RUNTIMEURL` y sus `...SHA256`).
+Con un `python -m http.server` en `packaging\Output` y `/FORCECPU` se prueba el
+camino completo en local:
+
+```cmd
+silb-0.9.1-online-setup.exe /VERYSILENT /FORCECPU /DIR=C:\Temp\silb ^
+  /CPUURL=http://127.0.0.1:8099/silb-cpu-0.9.1.exe /CPUSHA256=<h>
+```
 
 **Qué hace el online con la GPU** (`UseCuda`, en `[Code]`):
 

@@ -109,8 +109,11 @@ lo que toca — **GPU NVIDIA → CUDA, GPU AMD o Intel → Vulkan, sin GPU → C
 |---|---|---|
 | `silb-X.Y.Z-setup.exe` | **lo normal**, con internet. Lleva dentro los binarios de CPU y de **Vulkan** (el de AMD e Intel: no descarga nada). Si el equipo tiene GPU NVIDIA se baja el pack de CUDA (~30 MB) y, la primera vez, el runtime de CUDA (~421 MB, que las versiones siguientes ya aprovechan); los dos se verifican con SHA-256. Si no hay red, el usuario dice que no o el hash falla, instala en CPU y avisa («se puede añadir después»). | ~21 MB |
 | `silb-X.Y.Z-offline-setup.exe` | equipos **sin red**: trae dentro las tres versiones (CPU, CUDA y Vulkan) y elige al instalar. | ~454 MB |
+| `silb-X.Y.Z-online-setup.exe` | el más ligero, **en pruebas (0.9.1)**: no lleva ningún binario dentro; al instalar se baja el que toque (CPU 24 MB, Vulkan 80 MB o el pack de CUDA) y lo comprueba con SHA-256. Necesita conexión: si falla la descarga, para y avisa. | ~10 MB |
+| `silb-X.Y.Z-x86_64.AppImage` | **Linux**: se descarga, se marca como ejecutable y se abre con doble clic. No instala nada. Pide glibc 2.35 o más nueva (Debian 12, Ubuntu 22.04 y todo lo posterior). | ~10 MB |
+| `silb-X.Y.Z-linux-x86_64.tar.gz` | Linux sin AppImage (o con FUSE capado): el binario suelto para copiar donde quieras. | ~10 MB |
 
-Los dos instalan en `%LOCALAPPDATA%\Programs\Silb` **sin pedir permisos de
+Los tres de Windows instalan en `%LOCALAPPDATA%\Programs\Silb` **sin pedir permisos de
 administrador**, con acceso directo, entrada en «Agregar o quitar programas» y
 desinstalador.
 

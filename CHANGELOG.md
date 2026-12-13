@@ -4,6 +4,45 @@ Formato inspirado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 Las fechas son de la sesión de cierre correspondiente (rama `native-iced` salvo
 indicación).
 
+## [0.9.1] — 2026-12-13
+
+Versión de prueba del camino «todo se descarga»: un instalador de 9,73 MiB que
+**no lleva ningún binario de la app dentro**. El instalador normal y el offline
+siguen existiendo y funcionando igual; esto es un cuarto artefacto para probar
+el modelo de la 1.0 sin quitarle la red de seguridad a nadie.
+
+### Añadido
+
+- **Instalador online total** (`silb-<v>-online-setup.exe`, 9,73 MiB). Al
+  instalar detecta la GPU con la misma lógica de siempre y baja de los assets
+  del release el binario que toque, comprobando su SHA-256 antes de usarlo:
+
+  | Equipo | Descarga | Queda instalado |
+  |---|---|---|
+  | GPU NVIDIA | pack CUDA (30 MB) + runtime fijo (421 MB la primera vez) | `silb.exe` CUDA + 3 DLL |
+  | GPU AMD o Intel | `silb-vulkan-<v>.exe` (79,9 MB) | `silb.exe` Vulkan |
+  | sin GPU / `/FORCECPU` | `silb-cpu-<v>.exe` (23,7 MB) | `silb.exe` CPU |
+
+  Aquí la descarga **no es opcional**: sin binario no hay app, así que un 404,
+  un hash que no cuadra o una cancelación paran la instalación con un aviso que
+  manda al instalador sin conexión. El normal sigue siendo el que no aborta
+  nunca y se queda en CPU.
+- Los binarios sueltos (`silb-cpu-<v>.exe`, `silb-vulkan-<v>.exe`) viajan como
+  assets del release y los genera `bash packaging/build-installers.sh`, que ahora
+  produce cinco ficheros más el online.
+- Parámetros de prueba del modo nuevo, para poder probarlo contra un servidor
+  local sin publicar nada: `/CPUURL`, `/VULKANURL`, `/PACKURL`, `/RUNTIMEURL` y
+  sus `...SHA256`; `/FORCECPU`, `/FORCECUDA`, `/FORCEVULKAN` y
+  `WHISPR_GPU_OVERRIDE` valen igual que en el instalador normal.
+
+### Notas
+
+- **El instalador offline no desaparece.** Se sigue compilando con `/DMyOffline`
+  y es el que se lleva a un equipo sin red. Retirarlo es una decisión de la 1.0,
+  no de esta versión.
+- Probado con los tres caminos (CPU, Vulkan y CUDA con runtime) instalando en
+  silencio contra un servidor local y comprobando `backend.txt`.
+
 ## [0.9.0] — 2026-11-08
 
 La 0.9 abre la app a la **GPU de AMD e Intel**: hasta ahora el instalador solo

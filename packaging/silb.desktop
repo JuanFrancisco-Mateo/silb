@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Silb
+GenericName=Dictado por voz
+Comment=Dictado local por voz: transcribe en tu equipo, sin enviar audio a ningún sitio
+Exec=silb
+Icon=silb
+Terminal=false
+Categories=AudioVideo;Audio;Utility;
+Keywords=dictado;voz;transcripción;whisper;speech;dictation;
+StartupWMClass=silb

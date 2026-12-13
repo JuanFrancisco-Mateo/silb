@@ -1,8 +1,8 @@
 ; silb.iss — instalador de Silb.
 ;
-; CUATRO MODOS, un solo script (ISPP elige el modo por la presencia de un define):
+; CINCO MODOS, un solo script (ISPP elige el modo por la presencia de un define):
 ;
-;   1. ONLINE (sin defines, el que se publica, ~21 MB):
+;   1. NORMAL (sin defines, el que se publica, ~21 MB):
 ;      ISCC.exe packaging\silb.iss
 ;        -> packaging\Output\silb-<v>-setup.exe
 ;      Lleva el build CPU y el build VULKAN (el mismo binario vale para AMD e
@@ -13,17 +13,30 @@
 ;      DLL, no se pide. Sin GPU, sin red, hash que no cuadra o el usuario dice que
 ;      no -> instala en CPU y sigue: nunca aborta.
 ;
-;   2. OFFLINE (las tres versiones dentro, ~475 MB):
-;      ISCC.exe /DMyOffline /DWHISPR_VERSION=0.9.0 packaging\silb.iss
+;   2. ONLINE TOTAL (/DMyThin, 9,73 MiB, desde 0.9.1):
+;      ISCC.exe /DMyThin /DWHISPR_VERSION=0.9.1 /DCPUSHA256=<h> ^
+;               /DVULKANSHA256=<h> /DPACKSHA256=<h> /DRUNTIMESHA256=<h> packaging\silb.iss
+;        -> packaging\Output\silb-<v>-online-setup.exe
+;      No lleva NINGÚN binario de la app: al instalar detecta la GPU y descarga
+;      el que toque como asset suelto del release (silb-cpu-<v>.exe ~24 MB,
+;      silb-vulkan-<v>.exe ~80 MB o el silb-cuda-pack-<v>.exe de ~30 MB) más el
+;      runtime CUDA si es NVIDIA y falta. Verifica el SHA-256, aplica el runtime
+;      y copia el binario a {app}\silb.exe. Aquí la descarga NO es opcional: sin
+;      exe no hay app, así que un fallo aborta la instalación y lo dice (el
+;      offline sigue existiendo para quien no tenga red). Es el camino de la 1.0
+;      probado en pequeño, no un reemplazo del instalador normal.
+;
+;   3. OFFLINE (las tres versiones dentro, ~475 MB):
+;      ISCC.exe /DMyOffline /DWHISPR_VERSION=0.9.1 packaging\silb.iss
 ;        -> packaging\Output\silb-<v>-offline-setup.exe
 ;
-;   3. RUNTIME CUDA (/DMyRuntime, ~421 MB): solo las tres DLL del runtime, en un
+;   4. RUNTIME CUDA (/DMyRuntime, ~421 MB): solo las tres DLL del runtime, en un
 ;      asset FIJO colgado del release cuda-runtime-12. Se sube UNA vez por versión
 ;      mayor de CUDA: 772 MB de DLL que no cambian entre releases de Silb.
 ;      ISCC.exe /DMyRuntime packaging\silb.iss
 ;        -> packaging\Output\silb-cuda-runtime-12.exe
 ;
-;   4. PACK CUDA (/DMyPack, ~30 MB): solo [Files], se ejecuta por encima de una
+;   5. PACK CUDA (/DMyPack, ~30 MB): solo [Files], se ejecuta por encima de una
 ;      instalación ya hecha y reemplaza el binario. Las DLL las pone el runtime.
 ;      No crea desinstalador, ni iconos, ni accesos directos.
 ;      ISCC.exe /DMyPack /DWHISPR_VERSION=0.9.0 packaging\silb.iss
@@ -46,6 +59,8 @@
 ;   sin GPU / /FORCECPU -> silb-cpu.exe
 ; El exe Vulkan es autónomo (solo necesita vulkan-1.dll del driver) y uno mismo
 ; sirve para AMD e Intel; por eso NO hay pack Vulkan.
+; En el modo ONLINE TOTAL (/DMyThin) lo mismo, pero los tres exes llegan por
+; descarga (assets sueltos del release) en vez de viajar dentro.
 ;
 ; DETECCIÓN DE GPU (function ProbeGpu, [Code]; una sola consulta cacheada):
 ;   1. WMI Win32_VideoController -> nombre del adaptador de vídeo. Se clasifica:
@@ -95,7 +110,7 @@
   #ifdef WHISPR_VERSION
     #define MyAppVersion WHISPR_VERSION
   #else
-    #define MyAppVersion GetEnv("WHISPR_VERSION") ? GetEnv("WHISPR_VERSION") : "0.9.0"
+    #define MyAppVersion GetEnv("WHISPR_VERSION") ? GetEnv("WHISPR_VERSION") : "0.9.1"
   #endif
 #endif
 ; Nombre del pack en el release (el mismo que produce /DMyPack).
@@ -106,7 +121,8 @@
 #define MyRuntimeBaseName "silb-cuda-runtime-12.exe"
 #define MyRuntimeUrl "https://github.com/JuanFrancisco-Mateo/silb/releases/download/cuda-runtime-12/" + MyRuntimeBaseName
 
-; --- modo: /DRuntime (DLLs CUDA) · /DMyPack (exe CUDA) · /DMyOffline · nada (online)
+; --- modo: /DRuntime (DLLs CUDA) · /DMyPack (exe CUDA) · /DMyThin (online
+;           total) · /DMyOffline · nada (normal/mixto)
 ; La presencia del define es el flag (ISPP compara mal string vs número).
 #ifdef MyRuntime
   #define MyOutputBase "silb-cuda-runtime-12"
@@ -127,6 +143,78 @@
     #error El pack CUDA necesita el exe CUDA (packaging\build\silb-cuda.exe)
   #endif
 #else
+  #ifdef MyThin
+    ; 100 % online: el instalador no lleva ningún binario de la app, solo el
+    ; icono y el servidor LLM. Los tres builds del release viajan como assets
+    ; sueltos y [Code] descarga el que toque tras detectar la GPU. El SHA-256 es
+    ; obligatorio: sin él no hay verificación, y un instalador sin verificación
+    ; no se publica.
+    #define MyOutputBase "silb-" + MyAppVersion + "-online-setup"
+    #define MyCpuBaseName "silb-cpu-" + MyAppVersion + ".exe"
+    #define MyVulkanBaseName "silb-vulkan-" + MyAppVersion + ".exe"
+    #define MyAssetUrlBase "https://github.com/JuanFrancisco-Mateo/silb/releases/download/v" + MyAppVersion + "/"
+    #ifdef CPUURL
+      #define MyCpuUrl CPUURL
+    #endif
+    #ifndef MyCpuUrl
+      #define MyCpuUrl GetEnv("WHISPR_CPU_URL") ? GetEnv("WHISPR_CPU_URL") : MyAssetUrlBase + MyCpuBaseName
+    #endif
+    #ifdef VULKANURL
+      #define MyVulkanUrl VULKANURL
+    #endif
+    #ifndef MyVulkanUrl
+      #define MyVulkanUrl GetEnv("WHISPR_VULKAN_URL") ? GetEnv("WHISPR_VULKAN_URL") : MyAssetUrlBase + MyVulkanBaseName
+    #endif
+    ; CUDA no lleva exe propio: se baja el mismo pack de 30 MB que usa el
+    ; instalador normal y se aplica con ApplyPack (ya probado en la 0.9.0).
+    #ifdef PACKURL
+      #define MyPackUrl PACKURL
+    #endif
+    #ifndef MyPackUrl
+      #define MyPackUrl GetEnv("WHISPR_PACK_URL") ? GetEnv("WHISPR_PACK_URL") : MyAssetUrlBase + MyPackBaseName
+    #endif
+    #ifdef PACKSHA256
+      #define MyPackSha256 PACKSHA256
+    #endif
+    #ifndef MyPackSha256
+      #define MyPackSha256 GetEnv("WHISPR_PACK_SHA256") ? GetEnv("WHISPR_PACK_SHA256") : ""
+    #endif
+    #if MyPackSha256 == ""
+      #error Falta el SHA-256 del pack CUDA: /DPACKSHA256=<hash> (o WHISPR_PACK_SHA256)
+    #endif
+    #ifdef CPUSHA256
+      #define MyCpuSha256 CPUSHA256
+    #endif
+    #ifndef MyCpuSha256
+      #define MyCpuSha256 GetEnv("WHISPR_CPU_SHA256") ? GetEnv("WHISPR_CPU_SHA256") : ""
+    #endif
+    #if MyCpuSha256 == ""
+      #error Falta el SHA-256 del exe CPU: /DCPUSHA256=<hash> (o WHISPR_CPU_SHA256)
+    #endif
+    #ifdef VULKANSHA256
+      #define MyVulkanSha256 VULKANSHA256
+    #endif
+    #ifndef MyVulkanSha256
+      #define MyVulkanSha256 GetEnv("WHISPR_VULKAN_SHA256") ? GetEnv("WHISPR_VULKAN_SHA256") : ""
+    #endif
+    #if MyVulkanSha256 == ""
+      #error Falta el SHA-256 del exe Vulkan: /DVULKANSHA256=<hash> (o WHISPR_VULKAN_SHA256)
+    #endif
+    ; El runtime CUDA sigue siendo el asset fijo que se baja UNA sola vez.
+    #ifdef RUNTIMEURL
+      #undef MyRuntimeUrl
+      #define MyRuntimeUrl RUNTIMEURL
+    #endif
+    #ifdef RUNTIMESHA256
+      #define MyRuntimeSha256 RUNTIMESHA256
+    #endif
+    #ifndef MyRuntimeSha256
+      #define MyRuntimeSha256 GetEnv("WHISPR_RUNTIME_SHA256") ? GetEnv("WHISPR_RUNTIME_SHA256") : ""
+    #endif
+    #if MyRuntimeSha256 == ""
+      #error Falta el SHA-256 del runtime CUDA: /DRUNTIMESHA256=<hash> (o WHISPR_RUNTIME_SHA256)
+    #endif
+  #else
   #ifdef MyOffline
     #define MyOutputBase "silb-" + MyAppVersion + "-offline-setup"
     #if !FileExists(AddBackslash(SourcePath) + "build\silb-cpu.exe")
@@ -183,6 +271,7 @@
       #error Falta el SHA-256 del runtime CUDA: /DRUNTIMESHA256=<hash> (o WHISPR_RUNTIME_SHA256)
     #endif
   #endif
+#endif
 #endif
 #endif
 
@@ -261,6 +350,10 @@ english.PackCaption=Preparing GPU acceleration
 english.PackDesc=Downloading the GPU acceleration files.
 english.PackOffer=NVIDIA GPU detected: %1. Download the CUDA acceleration (about 30 MB)? The first time this adds about 421 MB of CUDA runtime, which later versions reuse instead of downloading it again. If you say no, Silb installs in CPU mode and works the same, just slower. (AMD and Intel GPUs already carry their Vulkan acceleration inside the installer: there is nothing to download.)
 english.NoGpuAviso=Without GPU acceleration: it can be added later.
+; El instalador 100 % online no tiene binario de reserva: si la descarga falla,
+; se para y se ofrece la versión sin conexión, que sí lo trae dentro.
+spanish.OnlineFail=No se ha podido descargar Silb: sin conexión, error del servidor o archivo dañado. Comprueba la conexión y vuelve a ejecutar el instalador, o usa la versión sin conexión (la que termina en -offline-setup.exe), que ya trae los binarios dentro.
+english.OnlineFail=Silb could not be downloaded: no connection, server error or damaged file. Check your connection and run the installer again, or use the offline version (the file ending in -offline-setup.exe), which already carries the binaries inside.
 
 ; Nada que marcar en el pack (no hay iconos ni accesos directos).
 #ifndef MyFilesOnly
@@ -280,6 +373,10 @@ Source: "{#MyCudaRuntime}\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 ; El exe CUDA encima de {app}\silb.exe. Las DLL ya las dejó el runtime.
 Source: "{#MyCudaExe}"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion
 #else
+#ifdef MyThin
+; 100 % online: aquí no viaja ningún binario de la app. [Code] descarga el que
+; toque en wpReady y lo copia a {app}\silb.exe en ssPostInstall.
+#else
 #ifdef MyOffline
 ; Las tres versiones dentro y un solo {app}\silb.exe, elegido al instalar: CUDA
 ; (+ su runtime) si hay GPU NVIDIA, Vulkan si hay AMD/Intel, CPU si no hay nada.
@@ -295,6 +392,7 @@ Source: "{#MyVulkanExe}"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: 
 ; silb.exe que funcione: el CPU. Con UseVulkan el exe Vulkan lo sustituye.
 Source: "{#MyReleaseDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion; Check: not UseVulkan
 Source: "{#MyVulkanExe}"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion; Check: UseVulkan
+#endif
 #endif
 #endif
 #endif
@@ -343,10 +441,17 @@ var
   CudaApplied: Boolean;  // quedó el binario CUDA en {app} (offline: UseCuda)
   VulkanApplied: Boolean; // quedó el binario Vulkan en {app} (siempre: UseVulkan)
 #ifndef MyOffline
-  PackReady: Boolean;    // el pack se descargó y su SHA-256 cuadró
-  PackTried: Boolean;    // la oferta se hace una sola vez
+  PackReady: Boolean;    // (modo normal) el pack se descargó y su hash cuadró
+  PackTried: Boolean;    // la descarga (o la oferta del pack) se hace una sola vez
   NeedRuntime: Boolean;  // {app} no tiene todavía las DLL del runtime CUDA
   DownloadPage: TDownloadWizardPage;
+#endif
+#ifdef MyThin
+  ExeReady: Boolean;     // el binario del backend se descargó y su hash cuadró
+  ExeName: String;       // nombre del asset descargado (vive en {tmp})
+  ExeUrl: String;        // de dónde se baja
+  ExeSha: String;        // SHA-256 que se exige
+  RuntimeApplied: Boolean;
 #endif
 
 // ¿Está el parámetro en la línea de comandos? /FORCECPU, /FORCECPU=1, /FORCECPU=yes.
@@ -559,6 +664,9 @@ begin
   Result := False;
   Pack := ExpandConstant('{tmp}\') + '{#MyPackBaseName}';
   Exe := ExpandConstant('{app}\{#MyAppExeName}');
+  // En el modo online total {app}\silb.exe todavía no existe (el binario llega
+  // descargado): Before se queda en 0; con el fichero presente se mide igual.
+  Before := 0;
   FileSize64(Exe, Before);
   if not Exec(Pack, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="'
     + ExpandConstant('{app}') + '"', '', SW_HIDE, ewWaitUntilTerminated, Code) then
@@ -591,6 +699,7 @@ begin
   Log(Format('Silb: runtime CUDA salida=%d, aplicado=%s', [Code, IntToStr(Ord(Result))]));
 end;
 
+#ifndef MyThin
 // Sin runtime no se aplica el exe CUDA: quedaría un binario CUDA sin sus DLL y la
 // app no arrancaría. En ese caso la instalación se queda en CPU, que funciona.
 function ApplyCuda: Boolean;
@@ -603,6 +712,7 @@ begin
       exit;
   Result := ApplyPack;
 end;
+#endif
 
 procedure InitializeWizard;
 begin
@@ -610,6 +720,35 @@ begin
     CustomMessage('PackDesc'), nil);
   DownloadPage.ShowBaseNameInsteadOfUrl := True;
 end;
+
+#ifdef MyThin
+// Qué asset se descarga en este equipo: el mismo criterio de GPU que usa [Files]
+// en los otros modos. /FORCE* y WHISPR_GPU_OVERRIDE siguen valiendo porque los
+// decide ProbeGpu.
+procedure ThinPick;
+begin
+  ProbeGpu;
+  if GpuMode = 'cuda' then
+  begin
+    // El pack: mismo asset que baja el instalador normal, ya verificado en 0.9.0.
+    ExeName := '{#MyPackBaseName}';
+    ExeUrl := ParamValue('PACKURL', '{#MyPackUrl}');
+    ExeSha := ParamValue('PACKSHA256', '{#MyPackSha256}');
+  end
+  else if GpuMode = 'vulkan' then
+  begin
+    ExeName := '{#MyVulkanBaseName}';
+    ExeUrl := ParamValue('VULKANURL', '{#MyVulkanUrl}');
+    ExeSha := ParamValue('VULKANSHA256', '{#MyVulkanSha256}');
+  end
+  else
+  begin
+    ExeName := '{#MyCpuBaseName}';
+    ExeUrl := ParamValue('CPUURL', '{#MyCpuUrl}');
+    ExeSha := ParamValue('CPUSHA256', '{#MyCpuSha256}');
+  end;
+end;
+#endif
 
 // La descarga va en wpReady: el usuario ya eligió carpeta y tareas, y todavía no
 // se ha copiado nada. El pack se APLICA luego, en ssPostInstall, porque antes no
@@ -624,6 +763,49 @@ begin
   if (CurPageID <> wpReady) or PackTried then
     exit;
   PackTried := True;
+#ifdef MyThin
+  // 100 % online: no hay binario de reserva, así que o baja el que toca o la
+  // instalación no sigue. El runtime va primero en la lista: si falla, el exe
+  // CUDA no se llega a bajar (quedaría un binario que no arranca).
+  ThinPick;
+  NeedRuntime := (GpuMode = 'cuda')
+    and not FileExists(ExpandConstant('{app}\cublasLt64_12.dll'));
+  DownloadPage.Clear;
+  if NeedRuntime then
+  begin
+    RuntimeUrl := ParamValue('RUNTIMEURL', '{#MyRuntimeUrl}');
+    RuntimeSha := ParamValue('RUNTIMESHA256', '{#MyRuntimeSha256}');
+    Log('Silb: descargando el runtime CUDA de ' + RuntimeUrl + ' (sha256 ' + RuntimeSha + ')');
+    DownloadPage.Add(RuntimeUrl, '{#MyRuntimeBaseName}', RuntimeSha);
+  end;
+  Log('Silb: descargando ' + ExeName + ' de ' + ExeUrl + ' (sha256 ' + ExeSha + ')');
+  DownloadPage.Add(ExeUrl, ExeName, ExeSha);
+  DownloadPage.Show;
+  try
+    try
+      DownloadPage.Download;
+      ExeReady := True;
+    except
+      ExeReady := False;
+      if DownloadPage.AbortedByUser then
+        Log('Silb: descarga cancelada por el usuario')
+      else
+        Log('Silb: descarga fallida (' + DownloadPage.LastBaseNameOrUrl + '): '
+          + GetExceptionMessage);
+    end;
+  finally
+    DownloadPage.Hide;
+  end;
+  if not ExeReady then
+  begin
+    // Nos quedamos en la página lista: el usuario puede volver a intentarlo o
+    // cerrar y usar el instalador sin conexión.
+    Result := False;
+    if not WizardSilent then
+      MsgBox(CustomMessage('OnlineFail'), mbCriticalError, MB_OK);
+  end;
+  exit;
+#endif
   if not UseCuda then
     exit;
   if not WizardSilent then
@@ -707,6 +889,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Backend, Aviso: String;
   Lineas: TArrayOfString;
+  Sz: Int64;
 begin
   if CurStep <> ssPostInstall then
     exit;
@@ -714,10 +897,40 @@ begin
   CudaApplied := UseCuda;
   VulkanApplied := UseVulkan;
 #else
+#ifdef MyThin
+  // ssPostInstall: [Files] ya dejó el icono y el servidor LLM; el binario llega
+  // por descarga. El runtime va primero (el exe CUDA lo necesita para arrancar)
+  // y después se copia el exe a {app}\silb.exe. Si algo de eso falla se aborta:
+  // aquí no hay build CPU de reserva que dejar en su sitio.
+  if not ExeReady then
+    RaiseException('Silb: no hay binario descargado; no se puede completar la instalación.');
+  if NeedRuntime then
+  begin
+    RuntimeApplied := ApplyRuntime;
+    if not RuntimeApplied then
+      RaiseException('Silb: el runtime CUDA no se pudo aplicar. Se cancela para no dejar un binario que no arranca.');
+  end;
+  if GpuMode = 'cuda' then
+  begin
+    // El pack es un instalador de solo ficheros: deja {app}\silb.exe él mismo.
+    if not ApplyPack then
+      RaiseException('Silb: no se pudo aplicar el binario CUDA.');
+  end
+  else if not CopyFile(ExpandConstant('{tmp}\') + ExeName,
+    ExpandConstant('{app}\{#MyAppExeName}'), False) then
+    RaiseException('Silb: no se pudo copiar ' + ExeName + ' a ' + ExpandConstant('{app}'));
+  // Comprobación final barata: un binario de verdad pesa más de 20 MB (CPU 23,7,
+  // Vulkan 79,9). Mejor parar que dejar una app que no arranca.
+  if (not FileSize64(ExpandConstant('{app}\{#MyAppExeName}'), Sz)) or (Sz < 20000000) then
+    RaiseException('Silb: el binario instalado no es válido; no se puede completar la instalación.');
+  CudaApplied := GpuMode = 'cuda';
+  VulkanApplied := GpuMode = 'vulkan';
+#else
   // El pack se aplica aquí: ya están los ficheros de [Files] en {app}. El exe
   // Vulkan, si tocaba, lo dejó [Files] al copiar el instalador.
   VulkanApplied := UseVulkan;
   CudaApplied := ApplyCuda;
+#endif
 #endif
   if CudaApplied then
   begin
