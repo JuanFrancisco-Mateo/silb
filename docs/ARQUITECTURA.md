@@ -100,7 +100,7 @@ lo arranca y lo apaga la propia app.
 | `src/ui/settings.rs` | Las **vistas** del espacio de trabajo de Ajustes (frame `3:604` de Figma): `settings_view`, `settings_nav`, las `settings_section_*` y los helpers de paleta. | Es la parte más "de pintar" de la UI: aislada para retocarla sin acercarse a la lógica. |
 | `src/ui/settings_handlers.rs` | Los **manejadores** de los mensajes de Ajustes: `handle_note`, `handle_lists`, `handle_dictation_engine`, `handle_appearance_settings`, `handle_palette_settings`, `handle_corrector_settings`. | Un sitio por familia de mensajes: cada bloque del `match` pasa a ser una función con nombre. |
 | `src/ui/recording.rs` | Grabación y transcripción: `handle_recording_control`, `handle_transcription_done`, `handle_dictation_settings`. | El ciclo del dictado (empezar, parar, transcribir, limpiar) junto, sin mezclarse con la UI. |
-| `src/ui/poll.rs` | El tick periódico (`handle_poll`): drena los canales de audio, transcripción y LLM, y refresca el progreso de descarga. | Era el bloque más grande de `update()` (248 líneas); el latido de la app merecía su fichero. |
+| `src/ui/poll.rs` | El tick periódico (`handle_poll`): drena los canales de audio, transcripción y LLM, y refresca el progreso de descarga. | Era el bloque más grande de `update` (248 líneas); el latido de la app merecía su fichero. |
 | `src/ui/bubble.rs` | Los eventos de la **burbuja flotante** (`handle_bubble_events`): abrir, pulsar, arrastrar, soltar. | El arrastre tiene reglas propias (captura del ratón, anclaje) y estaban ahogadas en el `match`. |
 | `src/ui/window_tray.rs` | Ventana principal, **bandeja** del sistema y arranque (`handle_window_and_tray`). | Ciclo de vida de las ventanas aparte: es lo primero que se revisa cuando algo "no aparece". |
 | `src/ui/shell.rs` | El **marco** del rediseño (frame *Dictado* de Figma): barra de ventana propia, barra lateral y el espacio de trabajo (`frame_window_bar`, `frame_sidebar`, `dictado_workspace`). | El marco lo dibuja la app (ventana sin decoración nativa): medidas y colores salen de `theme::chrome`/`theme::design_type`, no de literales en la vista. |
@@ -160,14 +160,14 @@ Detalles que no se ven en el dibujo pero importan:
 | El atajo por defecto | `src/hotkey.rs` | `DEFAULT_SHORTCUT` (y su test) |
 | Las muletillas que se limpian | `src/domain/cleanup.rs` | `default_unambiguous` / `default_ambiguous` / `default_start_of_turn` (o desde Ajustes, sin tocar código) |
 | Los colores de la UI | `src/theme.rs` | los `const` de arriba; los tests de contraste te avisan si el nuevo color no se lee bien |
-| El modelo de voz por defecto | `src/config.rs` | `selected_model()` |
+| El modelo de voz por defecto | `src/config.rs` | `selected_model` |
 | Las frases que activan la corrección IA | `src/domain/corrective.rs` | los patrones de `classify_in_turn` / `classify` |
 | El comportamiento del corrector IA | `src/llm.rs` | `SYSTEM_PROMPT` / `SYSTEM_PROMPT_IN_TURN` y el guard anti-truncación |
-| Dónde se instalan los modelos | `src/transcribe.rs` | `models_dir()` |
+| Dónde se instalan los modelos | `src/transcribe.rs` | `models_dir` |
 | Cómo se escribe en otras apps | `src/inject.rs` | `inject_text_into_active_app` (paste/type) |
 | Textos de la interfaz | `src/app.rs` y `src/ui/settings.rs` | directamente en la vista (están en español y sin constantes: son fáciles de encontrar con Ctrl+F) |
 | El tiempo máximo de una nota | `src/audio.rs` | `MAX_RECORDING_SECS` |
-| Qué hace cada mensaje de la UI | `src/ui/*.rs` | un manejador por familia en `src/ui/`; `update()` en `app.rs` solo reparte |
+| Qué hace cada mensaje de la UI | `src/ui/*.rs` | un manejador por familia en `src/ui/`; `update` en `app.rs` solo reparte |
 
 Regla de oro del repo: **la lógica va en `src/domain/` (pura, sin escribir en
 disco ni en la red, y fácil de probar) y la UI en `src/app.rs` + `src/ui/`**. Si

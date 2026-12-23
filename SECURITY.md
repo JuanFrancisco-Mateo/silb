@@ -7,7 +7,7 @@ IA opcional, y solo si configuras un proveedor en la nube o uno propio.
 ## Reportar una vulnerabilidad
 
 Si encuentras una vulnerabilidad (que se escriba texto donde no toca, que se
-escapen datos, una API key guardada sin proteger, ejecución remota…), **no abras
+escapen datos, una API key guardada sin proteger, ejecución remota...), **no abras
 un issue público**. Usa el
 [aviso de vulnerabilidades de GitHub](https://github.com/JuanFrancisco-Mateo/silb/security/advisories/new)
 o escribe al mantenedor desde su [perfil de GitHub](https://github.com/JuanFrancisco-Mateo).

@@ -8,6 +8,7 @@
 //! pueden tener su copia —que es lo correcto para una app de usuario— pero
 //! dentro de la misma sesión solo pasa la primera.
 
+#[cfg(target_os = "windows")]
 use std::sync::OnceLock;
 
 /// `Local\` = por sesión de usuario (no para toda la máquina). Nombre fijo de
@@ -15,11 +16,13 @@ use std::sync::OnceLock;
 pub const MUTEX_NAME: &str = "Local\\WhisprOpen-SingleInstance";
 
 /// `GetLastError` de un `CreateMutexW` sobre un mutex que ya existía.
+#[cfg(target_os = "windows")]
 const ERROR_ALREADY_EXISTS: u32 = 183;
 
 /// Handle del mutex, vivo mientras viva el proceso (si se cerrara, otra
 /// copia podría colarse). Se guarda como `usize` porque un HANDLE (puntero
 /// crudo) no se puede compartir entre hilos y los statics lo exigen.
+#[cfg(target_os = "windows")]
 static MUTEX: OnceLock<usize> = OnceLock::new();
 
 /// Intenta coger el turno. `true` = esta ejecución es la primera (se queda con
@@ -36,7 +39,27 @@ pub fn acquire() -> bool {
         // Ya lo tiene este mismo proceso (llamada repetida).
         return true;
     }
-    let mut name: Vec<u16> = MUTEX_NAME.encode_utf16().collect();
+    match acquire_named(MUTEX_NAME) {
+        // La otra copia es la dueña.
+        None => false,
+        // `0` = sin guard (no se pudo crear el mutex), pero se arranca igual.
+        Some(handle) => {
+            if handle != 0 {
+                let _ = MUTEX.set(handle);
+            }
+            true
+        }
+    }
+}
+
+/// Crea el mutex con nombre. `None` = ya existía y lo tiene otro proceso;
+/// `Some(handle)` = somos los dueños (`0` si ni siquiera se pudo crear, que
+/// cuenta como arrancar sin guard). Separado de [`acquire`] para poder
+/// probarlo con un nombre libre: un test que depende de que el usuario haya
+/// cerrado la app no es un test.
+#[cfg(target_os = "windows")]
+fn acquire_named(mutex_name: &str) -> Option<usize> {
+    let mut name: Vec<u16> = mutex_name.encode_utf16().collect();
     name.push(0);
     unsafe {
         let handle = winapi::um::synchapi::CreateMutexW(
@@ -47,19 +70,18 @@ pub fn acquire() -> bool {
         if handle.is_null() {
             crate::log!(
                 "single-instance",
-                "no se pudo crear el mutex {MUTEX_NAME} (GetLastError={}); \
+                "no se pudo crear el mutex {mutex_name} (GetLastError={}); \
                  se continúa sin guard",
                 winapi::um::errhandlingapi::GetLastError()
             );
-            return true;
+            return Some(0);
         }
         if winapi::um::errhandlingapi::GetLastError() == ERROR_ALREADY_EXISTS {
             // La otra copia es la dueña: se suelta nuestro handle de más.
             winapi::um::handleapi::CloseHandle(handle);
-            false
+            None
         } else {
-            let _ = MUTEX.set(handle as usize);
-            true
+            Some(handle as usize)
         }
     }
 }
@@ -128,18 +150,19 @@ mod tests {
     #[cfg(target_os = "windows")]
     #[test]
     fn la_segunda_adquisicion_ve_el_mutex_ocupado() {
-        // La primera llamada de este proceso de tests coge el mutex (si la
-        // app real estuviera abierta en esta sesión mientras se lanzan los
-        // tests, este test lo vería como falso positivo: ciérrala antes de
-        // `cargo test`).
-        let first = acquire();
-        assert!(first, "la primera adquisición del proceso de tests pasa");
-        // Una segunda creación con el MISMO nombre tiene que dar
-        // ERROR_ALREADY_EXISTS: es justo lo que verá la segunda copia de la app
-        // (mismo mecanismo, mismo mutex).
+        // Nombre único por ejecución de los tests: el mutex real de la app lo
+        // puede tener abierto Silb (y entonces el test fallaría por algo que
+        // no está probando). Lo que se prueba es el mecanismo: la segunda
+        // creación del MISMO nombre da ERROR_ALREADY_EXISTS, que es justo lo
+        // que ve la segunda copia de la app.
+        let name = format!("Local\\WhisprOpen-Test-{}", std::process::id());
         assert!(
-            !acquire(),
-            "una segunda instancia no debe poder adquirir el guard"
+            acquire_named(&name).is_some(),
+            "la primera adquisición de un nombre libre pasa"
+        );
+        assert!(
+            acquire_named(&name).is_none(),
+            "una segunda creación del mismo nombre ve ERROR_ALREADY_EXISTS"
         );
     }
 

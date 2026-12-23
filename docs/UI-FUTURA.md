@@ -13,7 +13,7 @@ las medidas viven todos en `src/theme.rs`.
   (`#7C6CFF`), rejilla de 8 px, radios de 8-10 px y una escala de tamaños de
   letra. En la interfaz no hay valores sueltos.
 - **Una pantalla, una pregunta** ("¿qué estoy dictando?") y dos secciones en la
-  ventana principal  - **Dictado** y **Ajustes** -  con la misma barra de pestañas.
+  ventana principal -**Dictado** y **Ajustes**- con la misma barra de pestañas.
 - **Estado del micrófono por dos vías**: color y texto, con medidor de nivel.
   Sin animaciones de adorno, sin cristal translúcido ni relieves falsos.
 - **El botón grande del micrófono** como centro de la pantalla.
@@ -22,17 +22,17 @@ las medidas viven todos en `src/theme.rs`.
 
 Si la app usa IA, quien la usa tiene que **ver** qué hace y poder corregirlo.
 
-- **Aviso de confianza a la vista**: "Transcripción local - nada sale de tu PC"
+- **Aviso de confianza a la vista**: "Transcripción local · nada sale de tu PC"
   en el pie de la ventana. Si la corrección usa un servicio en la nube, el texto
   cambia y no promete nada: hay un test que lo comprueba.
 - **Marca en el turno**: si el texto que acaba de aparecer lo ha tocado la IA, el
   pie de "Transcripción" lo dice con el modo y el modelo ("Último turno:
-  Corrección IA - Qwen3-4B"). Si la IA no intervino  - dictado tal cual, reglas,
-  modelo que confirma sin cambiar nada, deshacer o edición a mano - , no se pinta
+  Corrección IA · Qwen3-4B"). Si la IA no intervino -dictado tal cual, reglas,
+  modelo que confirma sin cambiar nada, deshacer o edición a mano-, no se pinta
   nada: nada de ruido.
 - **Estado del corrector en Ajustes**: la nota de cabecera de Ajustes →
   Corrección IA dice el modo, el modelo y **a dónde viaja el texto**
-  ("● Corrección IA: activa - Qwen3-4B - 127.0.0.1:8081/v1"; en Remoto, el
+  ("● Corrección IA: activa · Qwen3-4B · 127.0.0.1:8081/v1"; en Remoto, el
   endpoint real). Una sola función (`llm_status_ui`) decide ese texto.
 - **Texto editable**: lo transcrito es un editor de varias líneas; puedes
   corregirlo a mano y seguir dictando sin que una cosa pise la otra (lo nuevo se
@@ -54,8 +54,8 @@ Si la app usa IA, quien la usa tiene que **ver** qué hace y poder corregirlo.
 - **La "piel" del marco sigue a la paleta**: barra lateral, barra de ventana,
   keycaps, nav activo, separadores y texto tenue se deducen del fondo y la
   tarjeta del usuario (`theme::chrome`), no son tonos fijos. Con la paleta de
-  serie salen los valores de Figma; con una paleta propia  - o una clara en modo
-  oscuro -  el marco se aclara u oscurece con ella. Los tests miden los tres
+  serie salen los valores de Figma; con una paleta propia -o una clara en modo
+  oscuro- el marco se aclara u oscurece con ella. Los tests miden los tres
   fondos del marco contra los tres textos.
 - **Menos movimiento**: no hay animaciones de adorno que desactivar. Lo único
   que se actualiza a menudo es el latido de estado (100 ms) y la animación por
@@ -134,7 +134,7 @@ por cada movimiento del ratón al arrastrar la burbuja. Ahora:
 
 ## 8. Elegir el modelo de IA desde Ajustes (0.7) - implementado
 
-**Ya está hecho** (commits `1c0e7c9`, `7981f3c`, `f7ec5f0`). Antes, en
+**Ya está hecho**. Antes, en
 **Ajustes → Corrección IA**, el modelo local se escribía a mano en un campo de
 texto y había que ir a la web a bajar el GGUF y dejarlo en la carpeta
 `models-llm`. Ahora se elige en un desplegable y la app lo trae sola.
@@ -170,7 +170,7 @@ Límites, dichos claros en la propia pantalla:
 
 ## 9. Tres modos de IA: Desactivada / Corrección / Reescritura (0.7.1) - implementado
 
-**Ya está hecho** (commits `421160a`, `1678412`, `a86e12b`, `b6302fb`). Antes,
+**Ya está hecho**. Antes,
 Ajustes → Corrección IA tenía **una sola casilla**: IA sí o no. Ahora es un
 selector de tres, porque hay dos maneras distintas de usar el modelo y la casilla
 no las distinguía:
@@ -182,7 +182,7 @@ no las distinguía:
 | Reescritura | Reescribe el turno entero, limpio y puntuado. | En cada turno. |
 
 - **La casilla se va, la compatibilidad se queda**: `ai_mode` se deriva del
-  antiguo `ai_correction_enabled` y `ai_correction_enabled()` pasa a significar
+  antiguo `ai_correction_enabled` y `ai_correction_enabled` pasa a significar
   "modo distinto de Off". Nadie tiene que tocar su `config.json`.
 - **La nota del selector** enseña una línea por modo (`AiMode::description`), y
   la de Reescritura avisa de que **tarda algo más en cada dictado**: es la única
@@ -196,7 +196,7 @@ no las distinguía:
   el modo activo (`Reescritura IA`).
 
 Detalle técnico del prompt, del orden guards → modelo y del umbral del 50 %:
-`CORRECCION-VOZ.md`, [apartado 6.7](CORRECCION-VOZ.html#67-modo-reescritura-071).
+`CORRECCION-VOZ.md` [apartado 6.7](CORRECCION-VOZ.html#67-modo-reescritura-071).
 
 ## 10. Criterios de aceptación
 

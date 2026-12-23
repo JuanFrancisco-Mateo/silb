@@ -35,6 +35,11 @@ fn main() -> iced::Result {
         return Ok(());
     }
 
+    // Antes de que whisper toque Vulkan: un ICD roto (nvidia_icd.json sin GPU
+    // NVIDIA) tumba el cargador con segfault; ver src/vulkan_icd.rs. Va aquí
+    // porque el proceso aún es de un solo hilo (el sondeo hace fork).
+    whispr_open::vulkan_icd::sanear();
+
     // Varias ventanas en iced 0.13: `iced_winit::Program` pinta una vista
     // y un tema por cada ventana. La ventana principal es la app entera; la
     // burbuja flotante (whispr_open::bubble) se abre al arrancar.

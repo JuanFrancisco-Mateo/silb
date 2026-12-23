@@ -5651,7 +5651,7 @@ dependencies = [
 
 [[package]]
 name = "whispr-open"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "arboard",
  "chrono",

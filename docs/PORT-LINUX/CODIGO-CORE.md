@@ -1,15 +1,16 @@
 # CODIGO-CORE.md - Port de Silb a Linux (Parte 2: código platform-specific)
 
-Rama: `feature/port-linux-codigo-core` - Autor: dev-02 - Fecha: 03/10/2026
+Rama: `feature/port-linux-codigo-core` · Autor: dev-02 · Fecha: 03/10/2026
 
 Qué es: el registro de los cambios de los 5 ficheros de este reparto (inject,
 single_instance, theme, config, bubble) para que la app compile en Windows Y en
 Linux (Omarchy: Arch + Hyprland sobre Wayland), degradándose con elegancia y sin
 tocar los ficheros de otros devs.
 
-Este registro se apoya en `docs/ARQUITECTURA.md` y `docs/ROADMAP.md`. No se
-compiló nada (en esa máquina no había herramientas de Rust): el análisis sale de
-leer el código, y la compilación de verdad queda en los pendientes de aquí abajo.
+Normas aplicadas: AGENTS.md + docs/ARQUITECTURA.md + docs/ROADMAP.md. Frente a la
+regla de "sin builds": NO se compiló nada (en esta máquina no hay herramientas de
+Rust; el análisis es de leer y razonar). La compilación de verdad la hará
+Port/qa-01 con los pendientes de aquí abajo.
 
 ---
 
@@ -22,7 +23,7 @@ leer el código, y la compilación de verdad queda en los pendientes de aquí ab
   (`inject_backend`):
   - `wl-clipboard` (por defecto): `wl-copy` (el texto por stdin) + `wtype` para
     la pulsación del pegado (el byte `\x16` por stdin; A VALIDAR en el binario).
-  - `ydotool`: `ydotool type -- <texto>` (uinput, funciona en todas partes  - 
+  - `ydotool`: `ydotool type -- <texto>` (uinput, funciona en todas partes -
     Xwayland incluido). Sin `ydotoold` corriendo NO teclea: el turno se queda en
     el portapapeles y se avisa (se degrada, pero nunca se pierde texto).
   - `wtype`: tecleo directo por teclado virtual; SE ATASCA con las apps que
@@ -55,7 +56,7 @@ leer el código, y la compilación de verdad queda en los pendientes de aquí ab
   expone el portal XDG org.freedesktop.appearance). Respuesta `'prefer-dark'` =
   oscuro; cualquier fallo (sin gsettings en el PATH, sin el esquema en la sesión)
   → `true` (oscuro, lo normal en la app). El Poll de app.rs refresca cada 5 s y
-  eso ya funciona sin cambios (la función se sigue llamando `system_dark_mode()`
+  eso ya funciona sin cambios (la función se sigue llamando `system_dark_mode`
   desde app.rs y ui/poll.rs).
 - Por qué gsettings y no D-Bus a pelo: es el mismo dato, sin rehacer el protocolo
   de D-Bus a mano - eso es trabajo de una librería, no de este port (regla "no
@@ -64,13 +65,13 @@ leer el código, y la compilación de verdad queda en los pendientes de aquí ab
 ### src/config.rs
 - Campo nuevo `inject_backend: Option<String>` (con comentario de documentación de
   los tres valores posibles y de qué pasa con un valor desconocido).
-- `Config::inject_settings()` ahora arma el `backend` de
+- `Config::inject_settings` ahora arma el `backend` de
   `InjectSettings` (lectura protegida: valor raro → `WlClipboard`).
 - `load_api_key_secret` / `save_api_key_secret` ya estaban con #[cfg] y NO se
   tocaron (en Linux no hacen nada: la key solo puede venir por `config.json`
   skip-serializing, como ya estaba).
-- dirs::data_dir() ya resuelve XDG en Linux; config_path() y
-  dictionary_path() funcionan sin cambios.
+- dirs::data_dir ya resuelve XDG en Linux; config_path y
+  dictionary_path funcionan sin cambios.
 
 ### src/bubble.rs
 - Windows: TODO el winapi intacto (arrastre con SetCapture, noactivate,
@@ -84,7 +85,7 @@ leer el código, y la compilación de verdad queda en los pendientes de aquí ab
   registro las limitaciones "arrastre corto" / "soltar fuera".
 - `apply_bubble_extras` / `move_to_corner` solo apuntan en el registro: lo de estar
   siempre encima y el fijado se resuelven con windowrulev2 de Hyprland
-  (ver [apartado 2](PORT-LINUX/CODIGO-CORE.html#2-cómo-se-ve-en-linux-lo-que-hace-falta-a-mano)), no hablando con el compositor desde la app (fuera de alcance, ver la
+  (ver [apartado 2](CODIGO-CORE.html#2-cómo-se-ve-en-linux-lo-que-hace-falta-a-mano)), no hablando con el compositor desde la app (fuera de alcance, ver la
   tarea).
 
 ### Cargo.toml
@@ -122,7 +123,7 @@ como ajuste del hyprland.conf del usuario.
    traduce; si no, el texto puede llegar pegado por otro camino. A validar en la
    Parte 3 del port.
 2. **ydotool sin servicio**: se degrada bien, pero el mensaje al usuario
-   ("quedó copiado en el portapapeles") no dice que el culpable es el servicio  - 
+   ("quedó copiado en el portapapeles") no dice que el culpable es el servicio -
    queda documentado aquí y en el registro.
 3. **Arrastrar la burbuja con el botón derecho**: solo DENTRO de la burbuja
    (Wayland no expone el estado físico del botón fuera de ella). Si el usuario

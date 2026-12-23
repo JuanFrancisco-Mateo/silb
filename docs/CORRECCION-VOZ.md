@@ -1,10 +1,15 @@
 # CORRECCIÓN / FORMATEO POR VOZ - especificación y diseño final
 
-Este documento es la referencia de **cómo funciona hoy** el corrector con IA;
-los nombres de archivos y funciones que se citan están comprobados contra el
-código. Los cambios de la 0.7.1 (el modo Reescritura y el guard numérico
-delante del modelo) están contados en el
-[apartado 6.7](CORRECCION-VOZ.html#67-modo-reescritura-071).
+Versión de diseño: **10/09/2026** - cerrada tras (servidor de IA
+nativo y ruta configurable), (protección contra respuestas
+recortadas), (liberar la memoria), (opciones claras y
+transparencia), (proveedores Local/Custom/Cloud), 
+(protección numérica por código) y (esa protección ampliada a frases
+naturales + la reconstrucción como texto realmente escrito en la app). La 0.7.1
+añade el modo Reescritura y mueve el guard numérico delante del
+modelo ([apartado 6.7](CORRECCION-VOZ.html#67-modo-reescritura-071)). Este documento es la referencia de **cómo funciona hoy** el
+corrector con IA; los nombres de archivos y funciones que se citan están
+comprobados contra el código (rama `release/0.7.1`).
 
 Objetivo: que quien dicta pueda corregir lo que acaba de decir **hablando**, con
 frases como el ejemplo de siempre:
@@ -71,7 +76,7 @@ pub enum CorrectionProvider { Default, Cloud, Custom }
 // serde rename_all = "lowercase"  →  "default" | "cloud" | "custom" en config.json
 ```
 
-Etiquetas del selector (`CorrectionProvider::label()`, sprint final): quien usa
+Etiquetas del selector (`CorrectionProvider::label`, sprint final): quien usa
 la app solo ve dos modos, Local o Remoto.
 
 | Proveedor | Etiqueta en la UI | API key |
@@ -80,11 +85,11 @@ la app solo ve dos modos, Local o Remoto.
 | `Cloud` | Remoto (OpenAI) | obligatoria |
 | `Custom` | Remoto (endpoint propio) | opcional |
 
-**Default = Local** (`is_local()`): `correction_provider()` devuelve `Default`
+**Default = Local** (`is_local`): `correction_provider` devuelve `Default`
 cuando el campo vale `None` (las configuraciones antiguas sin ese campo no
 cambian de comportamiento).
 
-`Config::llm_settings()` arma la configuración real del corrector
+`Config::llm_settings` arma la configuración real del corrector
 (`llm::LlmConfig`) con valores por defecto según el proveedor, y todos se pueden
 cambiar campo a campo:
 
@@ -113,7 +118,7 @@ proveedor):
   responde → `LlmReady { launched: false }`; si no → `LlmDisabled(remote_endpoint_reason(url))`
   con un aviso a la vista.
 - **Endpoint local**: si `/v1/models` ya responde → `LlmReady`; si no, se busca
-  y se arranca `llama-server.exe` (ver el [apartado 5](CORRECCION-VOZ.html#5-server-llm-local-nativo-llamacpp)) y se espera a que el modelo cargue
+  y se arranca `llama-server.exe` (ver [apartado 5](CORRECCION-VOZ.html#5-server-llm-local-nativo-llamacpp)) y se espera a que el modelo cargue
   (máximo 60 s). Si falla → `LlmDisabled(motivo)`.
 
 `server_alive*` usa `/v1/models` y no `/health`: llama.cpp responde 503 en
@@ -122,7 +127,7 @@ está listo - es la señal fiable de "servidor vivo y modelo cargado".
 
 Al cambiar de proveedor (`CorrectionProviderChanged`), la fase que estuviera en
 marcha con la configuración vieja se cancela (con un token) y se relanza
-`spawn_llm_startup()` para que el aviso de estado refleje el proveedor activo.
+`spawn_llm_startup` para que el aviso de estado refleje el proveedor activo.
 Cualquier fallo termina en `LlmDisabled(razón)`: la corrección se desactiva con
 un aviso a la vista y el dictado sigue con el texto tal cual.
 
@@ -132,7 +137,7 @@ un aviso a la vista y el dictado sigue con el texto tal cual.
 
 El campo `llm_api_key` de `Config` lleva `#[serde(skip_serializing)]`: **no se
 escribe en `%APPDATA%\whispr-open\config.json` en ningún caso** (así fue desde el
-diseño original, sin cambios posteriores).
+diseño original, sin cambios).
 
 En Windows se guarda en el **Administrador de credenciales** con `wincred`
 (`CredWriteW` / `CredReadW` / `CredDeleteW`, `CRED_TYPE_GENERIC`,
@@ -143,7 +148,7 @@ WhisprOpen/llm-api-key
 ```
 
 - Al cargar la configuración, si el campo en memoria está vacío se lee del
-  Administrador de credenciales (`Config::load()`); al guardar, se escribe (o se
+  Administrador de credenciales (`Config::load`); al guardar, se escribe (o se
   borra si lo has dejado vacío).
 - Migración: cualquier valor antiguo que estuviera en el config.json de versiones
   previas se conserva para volver a guardarlo en el Administrador de credenciales
@@ -168,9 +173,9 @@ proceso `llama-server.exe` que sirve la IA: descargarlo es terminar ese proceso.
 1. Whisper: descarga el modelo GGML si falta (con progreso a la vista) y lo
    **deja cargado** (`transcribe::preload`) para que la primera pulsación del
    atajo no pague la carga.
-2. Fase de IA solo si `ai_correction_enabled()`:
-   - endpoint remoto → petición de prueba con `server_alive_auth` (ver el [apartado 2](CORRECCION-VOZ.html#2-proveedores-local--remoto-openai--remoto-endpoint-propio));
-   - endpoint local → servidor ya vivo, o arrancarlo y esperar 60 s (ver el [apartado 5](CORRECCION-VOZ.html#5-server-llm-local-nativo-llamacpp)).
+2. Fase de IA solo si `ai_correction_enabled`:
+   - endpoint remoto → petición de prueba con `server_alive_auth` (ver [apartado 2](CORRECCION-VOZ.html#2-proveedores-local--remoto-openai--remoto-endpoint-propio));
+   - endpoint local → servidor ya vivo, o arrancarlo y esperar 60 s (ver [apartado 5](CORRECCION-VOZ.html#5-server-llm-local-nativo-llamacpp)).
 3. El aviso de estado recibe `LlmReady { launched }` / `LlmDisabled(reason)` /
    `LlmStarting` / `LlmDisabled("")` (se omite en silencio si el interruptor está
    apagado).
@@ -186,7 +191,7 @@ Orden exacto, dejando el estado coherente:
 3. **Fase de IA en marcha** (hilo de arranque) → se pone el token de cancelación
    a `true`: el hilo se para en su siguiente punto de control (sin arrancar el
    servidor, o terminando el proceso que él mismo lanzó).
-4. **Descargar el modelo**: `llm::kill_launched_server()` termina **solo el
+4. **Descargar el modelo**: `llm::kill_launched_server` termina **solo el
    proceso que registró esta app**. Un servidor ajeno (que ya corría antes de
    abrir la app) NO se toca.
 5. Aviso a la vista: "Corrección IA desactivada - modelo LLM descargado de
@@ -194,7 +199,7 @@ Orden exacto, dejando el estado coherente:
 
 ### Encender en caliente (`ToggleAiCorrection(true)`)
 
-`spawn_llm_startup()` relanza la fase de IA (comprobar o arrancar llama-server y
+`spawn_llm_startup` relanza la fase de IA (comprobar o arrancar llama-server y
 esperar a `/v1/models`). Si el servidor no levanta, `LlmDisabled` enseña el
 motivo. Se evita duplicar una fase que ya va bien; una fase cancelada se
 reemplaza sin esperar a que muera el hilo viejo (su token lo para).
@@ -203,7 +208,7 @@ reemplaza sin esperar a que muera el hilo viejo (su token lo para).
 
 Al salir (`kill_launched_server` en el cierre) se termina el servidor que lanzó
 esta instancia, igual que al apagar el interruptor. No queda ningún
-`llama-server.exe` suelto (un fallo que ya está corregido).
+`llama-server.exe` suelto (fallo).
 
 ### Regla del PID propio
 
@@ -218,7 +223,7 @@ creado.
 
 La app arranca `llama-server.exe` como **proceso nativo de Windows** (se
 descartó intentarlo con WSL: un servidor de Linux lanzado desde la app se quedaba
-suelto al salir, un fallo que ya está corregido). Detalles comprobados con el binario real:
+suelto al salir, fallo). Detalles comprobados con el binario real:
 
 - **Dónde está el ejecutable** - `llm::resolve_server_path(cfg)`:
   1. La ruta escrita a mano en el campo **Server LLM** de Ajustes (clave
@@ -332,7 +337,7 @@ corrección (`contains_in_turn_marker`) → texto tal cual.
 
 ### 6.5 Guard numérico determinista (ampliado)
 
-`src/llm.rs::guard_numeric_substitution(input, output) -> Result<String, ()>` es
+`src/llm.rs::guard_numeric_substitution(input, output) -> Result<String, >` es
 la red de seguridad del CÓDIGO para las auto-correcciones con **números** ("3
 digo 4", "tres, digo, cuatro"), donde el modelo local pequeño (Qwen3.5-0.8B-Q8)
 no es fiable. En la ENTRADA se busca el patrón inequívoco "NUM_A [texto]
@@ -352,7 +357,7 @@ las palabras de corrección que hay entre los dos).
   última palabra dejaba fuera esos casos. Lo que ahora NO se tolera es la duda:
   si el trozo anterior tiene 2 o más números, no se puede saber cuál corriges y
   la protección **no toca nada** (mejor no acertar que estropear).
-- La protección NO interviene (devuelve `Err(())`) si la IA ya acertó (su salida
+- La protección NO interviene (devuelve `Err()`) si la IA ya acertó (su salida
   tiene NUM_B y no NUM_A) ni cuando no hay patrón inequívoco. En esos casos quien
   llama acepta la salida de la IA tal cual.
 - Cuando SÍ interviene, el texto rehecho es el que se aplica: en
@@ -363,7 +368,7 @@ las palabras de corrección que hay entre los dos).
   (`precondition_numeric`, [apartado 6.7](CORRECCION-VOZ.html#67-modo-reescritura-071)): en Reescritura el turno viaja ya reconstruido
   y el modelo solo tiene que limpiarlo.
 
-Casos cubiertos por tests (todos salen de fallos reales vistos al depurar):
+Casos cubiertos por tests (los casos reales del registro):
 
 | Log | Input del turno | Output del LLM (erróneo) | Inyectado |
 |---|---|---|---|
@@ -383,7 +388,7 @@ Casos cubiertos por tests (todos salen de fallos reales vistos al depurar):
 
 ### 6.7 Modo REESCRITURA (0.7.1)
 
-El modo IN-TURN de arriba solo entra cuando el clasificador **ve** una
+El modo IN‑TURN de arriba solo entra cuando el clasificador **ve** una
 corrección. La 0.7.1 añade un tercer modo en el que la IA trabaja **en cada
 turno**: recibe el dictado entero y devuelve ese mismo texto bien escrito.
 
@@ -396,7 +401,7 @@ Tres modos, un solo ajuste (`src/config.rs`, `AiMode::ALL`):
 | Reescritura | `reescritura` | El modelo reescribe el turno entero, cada turno. |
 
 Compatibilidad: el campo viejo `ai_correction_enabled` sigue leyéndose
-(`true` → `correccion`, `false` → `off`), y `ai_correction_enabled()` ahora
+(`true` → `correccion`, `false` → `off`), y `ai_correction_enabled` ahora
 significa "modo distinto de `off`".
 
 **Prompt** (`SYSTEM_PROMPT_REWRITE`, `src/llm.rs`). Es un prompt de editor, no de
@@ -431,25 +436,25 @@ turno de whisper
   → se escribe el mejor texto disponible
 ```
 
-`precondition_numeric` (`src/llm.rs`) es el guard del [apartado 6.5](CORRECCION-VOZ.html#65-guard-numérico-determinista-ampliado) aplicado al dictado con
+`precondition_numeric` (`src/llm.rs`) es el guard de [apartado 6.5](CORRECCION-VOZ.html#65-guard-numérico-determinista-ampliado) aplicado al dictado con
 `output` vacío: así no puede dar por buena ninguna respuesta del modelo
 (todavía no hay) y reconstruye él. Devuelve `None` si no hay nada que arreglar.
-Motivo medido: con el turno crudo, Qwen3-4B contesta "allá por el **83 o el
+Motivo medido: con el turno crudo, Qwen3‑4B contesta "allá por el **83 o el
 84**" (se inventa la disyuntiva) y se pierde una corrección que el código hacía
 bien; con el guard delante, escribe "allá por el 84" y tarda menos (0,43 s →
 0,37 s). El turno reconstruido es el que viaja **y** el que se recupera en los
 fallbacks, así que un fallo posterior no devuelve el "digo" a la pantalla.
 
 **Umbral de recorte: 50 %.** `min_words_ratio(AiMode::Reescritura)` baja el
-listón del [apartado 6.4](CORRECCION-VOZ.html#64-guard-anti-truncación-obligatorio) del 60 % al 50 %, porque quitar muletillas recorta de verdad
+listón de [apartado 6.4](CORRECCION-VOZ.html#64-guard-anti-truncación-obligatorio) del 60 % al 50 %, porque quitar muletillas recorta de verdad
 (medido: 30-45 % de palabras en turnos largos con "la verdad que", "bueno", "o
 sea"). Por debajo del 50 % sigue oliendo a resumen y se descarta: se escribe el
 turno tal cual. Con marca inequívoca de autocorrección el listón se parte por la
 mitad (30 %), igual que en Corrección.
 
-**Modelo recomendado: Qwen3-4B-Instruct-2507** (`Qwen3-4B-Instruct-2507-Q4_K_M`,
+**Modelo recomendado: Qwen3‑4B‑Instruct‑2507** (`Qwen3-4B-Instruct-2507-Q4_K_M`,
 ~2,4 GB), añadido a la lista de descargables en `SMALL_LLM_MODELS`. Los tres
-pequeños (Qwen2.5-0.5B, Llama 3.2 1B, Qwen2.5-1.5B) siguen valiendo para
+pequeños (Qwen2.5‑0.5B, Llama 3.2 1B, Qwen2.5‑1.5B) siguen valiendo para
 Corrección, pero en Reescritura devuelven el texto sin tocar o una lista de
 reglas: si se elige Reescritura con uno de ellos, Ajustes avisa con
 `is_small_llm` (no cambia el modelo por su cuenta).
@@ -462,7 +467,7 @@ reglas: si se elige Reescritura con uno de ellos, Ajustes avisa con
   numérico solo entiende dígitos y la lista corta de `NUM_WORDS`; con "tres mil"
   o "cuarenta y ocho" no interviene y el modelo puede escribir "X o Y".
 - **Tarda algo más por turno**: en Reescritura el modelo se llama siempre, no
-  solo cuando hay corrección (ver el [apartado 10](CORRECCION-VOZ.html#10-latencia-esperada)).
+  solo cuando hay corrección (ver [apartado 10](CORRECCION-VOZ.html#10-latencia-esperada)).
 
 ---
 
@@ -545,7 +550,7 @@ corrección: el dictado normal no paga ese coste.
 
 ---
 
-## 9. UX: transparencia y opciones claras
+## 9. UX: transparencia y opciones claras 
 
 ### 9.1 Chip de estado del corrector - SIEMPRE visible
 
@@ -570,28 +575,28 @@ OpenAI-compatible...", etc.
 
 - Línea de estado en vivo (la misma lógica que el aviso).
 - **Modo de IA** (pick_list de tres, desde la 0.7.1; antes era una casilla):
-  `Desactivada` - `Corrección` - `Reescritura`, cada uno con su explicación de
+  `Desactivada` · `Corrección` · `Reescritura`, cada uno con su explicación de
   una línea (`AiMode::description`). Desactivada: "El dictado se escribe tal
   cual." Corrección: "La IA arregla las auto-correcciones ("digo X"). Solo actúa
   cuando las detecta." Reescritura: "La IA reescribe el turno entero, limpio y
-  puntuado. Tarda algo más en cada dictado." (ver el [apartado 6.7](CORRECCION-VOZ.html#67-modo-reescritura-071)).
-- **Proveedor** (pick_list con las etiquetas del [apartado 2](CORRECCION-VOZ.html#2-proveedores-local--remoto-openai--remoto-endpoint-propio)) + explicación: "Quién corrige
+  puntuado. Tarda algo más en cada dictado." ([apartado 6.7](CORRECCION-VOZ.html#67-modo-reescritura-071)).
+- **Proveedor** (pick_list con las etiquetas de [apartado 2](CORRECCION-VOZ.html#2-proveedores-local--remoto-openai--remoto-endpoint-propio)) + explicación: "Quién corrige
   lo que dictas: Local - llama.cpp, el que viene con la app (sin internet,
-  recomendado) - Custom LLM - tu propio endpoint OpenAI-compatible - Cloud  - 
+  recomendado) · Custom LLM - tu propio endpoint OpenAI-compatible · Cloud -
   OpenAI. Por defecto: Local."
 - **Endpoint LLM** (text input) + "Dirección del servidor de IA (API compatible
   con OpenAI). Local: http://127.0.0.1:8081/v1."
-- **Modelo IA local** (pick_list: Qwen2.5-0.5B - Llama 3.2 1B - Qwen2.5-1.5B,
+- **Modelo IA local** (pick_list: Qwen2.5-0.5B · Llama 3.2 1B · Qwen2.5-1.5B ·
   "Otro (repo o URL de Hugging Face)...") + botón **Descargar** con progreso. Con
   "Otro" aparece el campo de texto para pegar `owner/repo` o la dirección del
   `.gguf`. El fichero se baja a `models-llm/` (0.7).
 - **Modelo IA** (text input, solo Custom/Cloud) + "El modelo que corrige en la
   nube."
 - **API key** (solo Custom/Cloud, `secure(true)`) + "Clave del endpoint si la
-  exige (Custom: opcional - Cloud: obligatoria). Se guarda en el Administrador
+  exige (Custom: opcional · Cloud: obligatoria). Se guarda en el Administrador
   de credenciales de Windows, nunca en la config."
 - **Server LLM** (ruta `llama-server.exe` + Examinar.../✕) + placeholder
-  autodetección + la pista del [apartado 5](CORRECCION-VOZ.html#5-server-llm-local-nativo-llamacpp).
+  autodetección + la pista de [apartado 5](CORRECCION-VOZ.html#5-server-llm-local-nativo-llamacpp).
 
 ### 9.3 Ajustes avanzados (técnico, colapsado por defecto)
 
@@ -628,12 +633,12 @@ botones "Aplicar / Descartar".
 | Whisper Small (RTX 4070, CUDA) | tiempo real / ligeramente inferior (RTF ~0.2-0.5) |
 | Clasificadores (regex) | < 1 ms |
 | LLM 9B local, prompt ~250-400 tok, ~75 tok/s | ~4-6 s |
-| Qwen3-4B-Instruct-2507 (RTX 4070, CUDA), por turno | **0,37-0,53 s** medidos |
+| Qwen3‑4B‑Instruct‑2507 (RTX 4070, CUDA), por turno | **0,37-0,53 s** medidos |
 | Guard + aplicación + re-render | < 1 ms |
 
 La corrección con IA añade **~4-6 s solo cuando se detecta que quieres
 corregir** (in-turn o cross-turn); el dictado normal no lo paga. En **Reescritura
-sí se paga en cada turno**, pero con Qwen3-4B son 0,37-0,53 s por turno medidos
+sí se paga en cada turno**, pero con Qwen3‑4B son 0,37-0,53 s por turno medidos
 en una RTX 4070 (el "83 digo 84" con el guard delante: 166 ms). La espera por
 defecto (25 s) cubre ese margen de sobra, también con endpoints remotos.
 
@@ -643,7 +648,7 @@ defecto (25 s) cubre ese margen de sobra, también con endpoints remotos.
 
 | Archivo | Símbolos | Papel |
 |---|---|---|
-| `src/config.rs` | `CorrectionProvider` (+`label`), `Config::correction_provider()`, `Config::llm_settings()`, `llm_api_key` (skip_serializing), `API_KEY_CREDENTIAL_TARGET = "WhisprOpen/llm-api-key"`, `load/save_api_key_secret` (wincred) | persistencia, defaults por proveedor, API key segura |
+| `src/config.rs` | `CorrectionProvider` (+`label`), `Config::correction_provider`, `Config::llm_settings`, `llm_api_key` (skip_serializing), `API_KEY_CREDENTIAL_TARGET = "WhisprOpen/llm-api-key"`, `load/save_api_key_secret` (wincred) | persistencia, defaults por proveedor, API key segura |
 | `src/llm.rs` | `LlmConfig`, `correct`, `redact`, `clean_redact_output`, `guard_anti_truncacion`, `has_unambiguous_in_turn_marker`, `guard_numeric_substitution`, `parse_numeric_correction`, `is_numeric_token`, `count_numeric_tokens`, `parse_diff`, `extract_message_text`, `server_alive(_auth)`, `is_local_endpoint`, `port_from_base_url`, `launch_server`, `resolve_server_path`, `resolve_model_path`, `wait_for_server`, `LAUNCHED_SERVER_PID`, `kill_launched_server` | cliente OpenAI-compatible (ureq), prompts, guards (anti-truncación y numérico), ciclo de vida del server nativo |
 | `src/domain/corrective.rs` | `classify`, `classify_with`, `classify_in_turn(_with)`, `contains_in_turn_marker`, `strip_in_turn_meta`, `apply_diff`, `replace_last_turn`, `Diff`, `CorrectiveDecision` | clasificadores puros (sin I/O) + aplicación de diff |
 | `src/domain/correction.rs` | `apply_correction`, `CorrectionSession`, `append_transcript`, `replace_last_sentence` | corrección por reglas (fallback barato) |
@@ -657,13 +662,13 @@ Configuración de arranque (no UI): `%APPDATA%\whispr-open\config.json` - ver
 ## 12. Criterios de aceptación (cómo se verifica)
 
 - `cargo test` verde (**336 passed + 3 ignored** a 24/09/2026, incluidos los que
-  añadió después sobre el selector de proveedor y el degradado a remoto).
+  añadió sobre el selector de proveedor y el degradado a remoto).
   Cubren: clasificadores cross-turn e in-turn (el caso de siempre del autor "que
   calor en murcia digo cartagena" + variantes), `apply_diff` (números, "lo
   último", diff inválido que no toca nada), deshacer, `clean_redact_output`,
   `contains_in_turn_marker` / `strip_in_turn_meta`, protección contra respuestas
   recortadas (casos largo y corto), protección numérica ([apartado 6.5](CORRECCION-VOZ.html#65-guard-numérico-determinista-ampliado): concatenación,
-  número viejo en frase natural  - los dos casos del registro, borrado de
+  número viejo en frase natural -los dos casos del registro-, borrado de
   números, `no…sino`, la duda que NO se toca y un caso de control sin
   corrección), estado del aviso, etiquetas de proveedor, valores por defecto de
   `llm_settings` según proveedor.

@@ -13,9 +13,9 @@
 //!   apps (Wayland lo prohíbe por seguridad). Se usa una vía distinta,
 //!   «hyprland»: la app abre un socket local en
 //!   `$XDG_RUNTIME_DIR/whispr-open/hotkey.sock` y un atajo de
-//!   `hyprland.conf` le escribe un byte (ver docs/PORT-LINUX/HOTKEY-HYPR.md):
-//!
-//!     bind = $mainMod SHIFT, D, exec, echo toggle > $XDG_RUNTIME_DIR/whispr-open/hotkey.sock
+//!   `hyprland.conf` le manda «toggle» por el socket (ver
+//!   docs/PORT-LINUX/HOTKEY-HYPR.md; `echo toggle > socket` NO vale: `open`
+//!   no abre un socket).
 //!
 //!   El socket se escucha en su propio hilo y entrega eventos del MISMO tipo
 //!   que en Windows (`GlobalHotKeyEvent`, con los campos públicos id/state)
@@ -279,10 +279,10 @@ mod hyprland {
     }
 
     /// Bucle del hilo: aceptar, leer todo lo que llega y sacar UN evento
-    /// `Pressed` por cada línea. `echo toggle > socket` = una pulsación por
-    /// cada vez que se lanza el atajo (una conexión por escritura; si el shell
-    /// juntara dos escrituras en la misma conexión, cada línea «toggle» cuenta
-    /// igual: fiable).
+    /// `Pressed` por cada línea. Cada conexión al socket = una pulsación
+    /// (una por cada vez que se lanza el atajo; si el cliente juntara dos
+    /// escrituras en la misma conexión, cada línea «toggle» cuenta igual:
+    /// fiable).
     ///
     /// Palabra reservada: «off» no cambia nada (está en HOTKEY-HYPR.md; sirve
     /// para probar o vaciar el socket sin efecto). Cualquier otra línea no

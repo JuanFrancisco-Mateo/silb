@@ -23,7 +23,8 @@
 ;      runtime CUDA si es NVIDIA y falta. Verifica el SHA-256, aplica el runtime
 ;      y copia el binario a {app}\silb.exe. Aquí la descarga NO es opcional: sin
 ;      exe no hay app, así que un fallo aborta la instalación y lo dice (el
-;      offline sigue existiendo para quien no tenga red). Es el camino de la 1.0
+;      mensaje OnlineFail remite al instalador normal y a los binarios sueltos
+;      del release; el offline ya no se publica). Es el camino de la 1.0
 ;      probado en pequeño, no un reemplazo del instalador normal.
 ;
 ;   3. OFFLINE (las tres versiones dentro, ~475 MB):
@@ -110,7 +111,7 @@
   #ifdef WHISPR_VERSION
     #define MyAppVersion WHISPR_VERSION
   #else
-    #define MyAppVersion GetEnv("WHISPR_VERSION") ? GetEnv("WHISPR_VERSION") : "0.9.1"
+    #define MyAppVersion GetEnv("WHISPR_VERSION") ? GetEnv("WHISPR_VERSION") : "0.9.2"
   #endif
 #endif
 ; Nombre del pack en el release (el mismo que produce /DMyPack).
@@ -351,9 +352,10 @@ english.PackDesc=Downloading the GPU acceleration files.
 english.PackOffer=NVIDIA GPU detected: %1. Download the CUDA acceleration (about 30 MB)? The first time this adds about 421 MB of CUDA runtime, which later versions reuse instead of downloading it again. If you say no, Silb installs in CPU mode and works the same, just slower. (AMD and Intel GPUs already carry their Vulkan acceleration inside the installer: there is nothing to download.)
 english.NoGpuAviso=Without GPU acceleration: it can be added later.
 ; El instalador 100 % online no tiene binario de reserva: si la descarga falla,
-; se para y se ofrece la versión sin conexión, que sí lo trae dentro.
-spanish.OnlineFail=No se ha podido descargar Silb: sin conexión, error del servidor o archivo dañado. Comprueba la conexión y vuelve a ejecutar el instalador, o usa la versión sin conexión (la que termina en -offline-setup.exe), que ya trae los binarios dentro.
-english.OnlineFail=Silb could not be downloaded: no connection, server error or damaged file. Check your connection and run the installer again, or use the offline version (the file ending in -offline-setup.exe), which already carries the binaries inside.
+; se para y dice las salidas reales (reintentar, el instalador normal o los
+; binarios sueltos del release verificados con su .sha256).
+spanish.OnlineFail=No se ha podido descargar Silb: sin conexión, error del servidor o archivo dañado. Comprueba la conexión y vuelve a ejecutar el instalador. Si sigue fallando, usa el instalador normal silb-{#MyAppVersion}-setup.exe (ya trae los binarios dentro) o descarga de la página de la release el binario suelto que te toque, silb-cpu-{#MyAppVersion}.exe o silb-vulkan-{#MyAppVersion}.exe, y comprueba su SHA-256 con el fichero .sha256 publicado a su lado. Solo para quien sepa compilar: el instalador sin conexión todavía puede hacerse a mano con /DMyOffline.
+english.OnlineFail=Silb could not be downloaded: no connection, server error or damaged file. Check your connection and run the installer again. If it still fails, use the regular installer silb-{#MyAppVersion}-setup.exe (it already includes the binaries) or download the matching standalone binary from the release page, silb-cpu-{#MyAppVersion}.exe or silb-vulkan-{#MyAppVersion}.exe, and check its SHA-256 against the .sha256 file published next to it. Only if you know how to build: the offline installer can still be built by hand with /DMyOffline.
 
 ; Nada que marcar en el pack (no hay iconos ni accesos directos).
 #ifndef MyFilesOnly
@@ -798,8 +800,9 @@ begin
   end;
   if not ExeReady then
   begin
-    // Nos quedamos en la página lista: el usuario puede volver a intentarlo o
-    // cerrar y usar el instalador sin conexión.
+    // Nos quedamos en la página lista: el usuario puede volver a intentarlo;
+    // el mensaje OnlineFail explica las alternativas (instalador normal del
+    // release o los binarios sueltos con su SHA-256).
     Result := False;
     if not WizardSilent then
       MsgBox(CustomMessage('OnlineFail'), mbCriticalError, MB_OK);

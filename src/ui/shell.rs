@@ -217,13 +217,22 @@ impl WhisprApp {
         .spacing(6.0)
         .width(Length::Fill);
 
-        let mut workspace = column![
-            heading,
-            self.recording_card(c, ty, t),
-            self.transcript_card(c, ty, t),
-        ]
-        .spacing(24.0)
-        .height(Length::Fill);
+        let mut workspace = column![heading];
+        // E15: con el binario de CPU (sin GPU, o /FORCECPU) se dice aquí, a la
+        // vista y sin bloquear el dictado; con CUDA/Vulkan no aparece.
+        if let Some(aviso) = aviso_backend_cpu(crate::transcribe::backend_name()) {
+            workspace = workspace.push(
+                ui_text(aviso)
+                    .size(ty.chrome)
+                    .color(theme::WARN)
+                    .shaping(Shaping::Advanced),
+            );
+        }
+        let mut workspace = workspace
+            .push(self.recording_card(c, ty, t))
+            .push(self.transcript_card(c, ty, t))
+            .spacing(24.0)
+            .height(Length::Fill);
 
         // El aviso del turno (corrección pendiente, deshacer, muletillas) solo
         // ocupa sitio cuando hay algo que decir.
@@ -921,9 +930,25 @@ fn level_bar_heights(level: u32) -> [u16; LEVEL_BARS] {
     heights
 }
 
+/// Aviso visible cuando el binario es el de CPU (`backend_name()` = "cpu": un
+/// equipo sin GPU o `/FORCECPU`). Con CUDA o Vulkan no hay nada que avisar.
+pub(crate) fn aviso_backend_cpu(backend: &str) -> Option<&'static str> {
+    (backend == "cpu").then_some(
+        "Sin GPU: Silb usa CPU y puede no seguir el tiempo real. \
+         En Ajustes → Avanzado se ve el backend.",
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn el_aviso_de_cpu_solo_sale_con_el_backend_de_cpu() {
+        assert!(aviso_backend_cpu("cpu").is_some());
+        assert!(aviso_backend_cpu("cuda").is_none());
+        assert!(aviso_backend_cpu("vulkan").is_none());
+    }
 
     #[test]
     fn la_accion_principal_cambia_con_el_estado_sin_perder_la_pista() {

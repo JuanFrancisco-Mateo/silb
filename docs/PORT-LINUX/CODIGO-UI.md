@@ -9,7 +9,7 @@ toca portarlo.
 
 | Fichero | residuo | Estado | Dueño |
 |---|---|---|---|
-| src/inject.rs | foreground_window_title() usa GetForegroundWindow/GetWindowTextW para filtrar ventana destino; copy/inject igualmente stub en no-Windows | cfg existe, funcionalmente sin port Wayland | Parte 3 (audio runtime) / Parte 2 |
+| src/inject.rs | foreground_window_title usa GetForegroundWindow/GetWindowTextW para filtrar ventana destino; copy/inject igualmente stub en no-Windows | cfg existe, funcionalmente sin port Wayland | Parte 3 (audio runtime) / Parte 2 |
 | src/bubble.rs | WS_EX_NOACTIVATE, SetCapture de drag, WindowAttributesExtWindows; ya envuelto todo en cfg(target_os=windows) con stubs | ya portado a stub; port real Wayland queda como tecnica futura | Parte 3 |
 | src/tray.rs | tray-icon 0.24 ventana oculta Win32 | stub en no-Windows (verificar) | Parte 3 |
 | src/hotkey.rs | global-hotkey 0.6 (crate cross-platform) | sin residuos Windows detectados en el fichero (grep limpio) | ya jugado |

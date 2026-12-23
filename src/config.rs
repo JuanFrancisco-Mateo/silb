@@ -367,7 +367,7 @@ pub struct Config {
     pub dark_mode: Option<bool>,
     /// Corrección IA: pasar por el modelo local los turnos que suenan a
     /// corrección («no no, era 2 en vez de 4»). Interruptor en Ajustes; está
-    /// explicado en docs/CORRECCION-VOZ.md. Por defecto: activada.
+    /// explicado en docs/CORRECCION-VOZ.md. Por defecto: apagada (ver ai_mode()).
     ///
     /// Desde la 0.7.1 el ajuste de verdad es `ai_mode`; este campo se sigue
     /// escribiendo para que una versión anterior del programa entienda el mismo
@@ -708,20 +708,23 @@ impl Config {
         self.dark_mode.unwrap_or(true)
     }
 
-    /// Corrección IA activada (interruptor de Ajustes; por defecto: sí).
+    /// Corrección IA activada (hay algún modo de IA que no sea apagada).
     ///
     /// Desde la 0.7.1 es «hay algún modo de IA que no sea apagada»: de aquí
     /// cuelga el ciclo de vida del servidor (`app.rs`), y en Reescritura el
-    /// servidor también tiene que estar encendido.
+    /// servidor también tiene que estar encendido. Por defecto: apagada.
     pub fn ai_correction_enabled(&self) -> bool {
         self.ai_mode() != AiMode::Off
     }
 
     /// Qué hace la IA con cada turno. Si el JSON no trae `ai_mode` (config de
-    /// la 0.7 o anterior) se deriva del interruptor `ai_correction_enabled`,
-    /// que venía encendido de serie: encendido = Corrección, apagado = Off.
+    /// la 0.7 o anterior) se deriva del interruptor `ai_correction_enabled`:
+    /// encendido = Corrección, apagado = Off. Si no trae ninguno de los dos
+    /// (config nueva o vacía), se queda Off: nadie manda el texto a un modelo
+    /// hasta que el usuario encienda un modo. El `ai_mode` guardado manda
+    /// siempre, así que la migración no cambia lo que el usuario ya eligió.
     pub fn ai_mode(&self) -> AiMode {
-        self.ai_mode.unwrap_or(if self.ai_correction_enabled.unwrap_or(true) {
+        self.ai_mode.unwrap_or(if self.ai_correction_enabled.unwrap_or(false) {
             AiMode::Correccion
         } else {
             AiMode::Off
@@ -1204,11 +1207,11 @@ mod tests {
     }
 
     #[test]
-    fn correction_ia_defaults_on_y_local() {
+    fn correction_ia_defaults_off_y_local() {
         let cfg = Config::default();
         assert!(
-            cfg.ai_correction_enabled(),
-            "corrección IA activada por defecto"
+            !cfg.ai_correction_enabled(),
+            "corrección IA apagada por defecto (E16)"
         );
         let llm = cfg.llm_settings();
         assert_eq!(llm.base_url, "http://127.0.0.1:8081/v1");
@@ -1265,8 +1268,8 @@ mod tests {
         assert_eq!(vieja_off.ai_mode(), AiMode::Off);
         assert!(!vieja_off.ai_correction_enabled());
 
-        // Sin nada puesto: corregir (lo que hacía la app hasta ahora).
-        assert_eq!(Config::default().ai_mode(), AiMode::Correccion);
+        // Sin nada puesto: apagada (E16: nada sale a un modelo hasta encenderla).
+        assert_eq!(Config::default().ai_mode(), AiMode::Off);
 
         // El campo nuevo, tal cual lo escribe la app, manda.
         let nueva: Config = serde_json::from_str(
@@ -1277,6 +1280,32 @@ mod tests {
         assert!(nueva.ai_rewrites());
         // Reescritura también es «IA encendida»: el servidor tiene que vivir.
         assert!(nueva.ai_correction_enabled());
+    }
+
+    /// E16: la app nueva nace con la IA apagada y un config.json vacío también;
+    /// lo que ya estaba guardado se respeta. Si alguien devuelve el default a
+    /// Corrección, este test lo caza.
+    #[test]
+    fn ai_mode_por_defecto_es_off() {
+        assert_eq!(Config::default().ai_mode(), AiMode::Off);
+        assert!(!Config::default().ai_correction_enabled());
+
+        let vacia: Config =
+            serde_json::from_str(r#"{"dictionary":[]}"#).expect("config sin nada de IA");
+        assert_eq!(vacia.ai_mode(), AiMode::Off);
+
+        // Un usuario que venía con la corrección encendida la conserva.
+        let vieja_on: Config =
+            serde_json::from_str(r#"{"dictionary":[],"ai_correction_enabled":true}"#)
+                .expect("json de la 0.7");
+        assert_eq!(vieja_on.ai_mode(), AiMode::Correccion);
+
+        // Y en cuanto el usuario enciende un modo, se guarda y sobrevive al JSON.
+        let mut cfg = Config::default();
+        cfg.set_ai_mode(AiMode::Correccion);
+        let raw = serde_json::to_string(&cfg).expect("serializa");
+        let vuelta: Config = serde_json::from_str(&raw).expect("deserializa");
+        assert_eq!(vuelta.ai_mode(), AiMode::Correccion);
     }
 
     /// (0.7.1) Elegir un modo deja el interruptor viejo en consonancia y el

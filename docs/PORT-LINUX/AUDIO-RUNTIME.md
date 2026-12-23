@@ -1,4 +1,4 @@
-# Runtime de audio/transcripción/tray/LLM en Linux
+# Runtime de audio/transcripción/tray/LLM en Linux (port)
 
 Estado de cada módulo (CON HONESTIDAD: nada de esto se ha compilado ni medido en
 esta máquina - la tarea prohíbe `cargo build`; la prueba real de compilación,
@@ -21,7 +21,7 @@ micrófono y teclado la hace el usuario):
   se activa la opción `pipewire` de cpal (obligaría a tener libpipewire-0.3-dev
   para compilar y no aporta nada para capturar el micro por los mismos canales).
 - Buffer: la app usa la configuración por defecto del dispositivo
-  (`default_input_config()`), es decir `BufferSize::Default`. Para GRABAR dictado
+  (`default_input_config`), es decir `BufferSize::Default`. Para GRABAR dictado
   (por turnos, no en directo) el tamaño del buffer de entrada no añade retraso que
   se note: se consume todo al parar el turno.
 - "Fallo conocido de cpal 0.15 en Wayland con frecuencias de muestreo altas": NO
@@ -36,7 +36,7 @@ micrófono y teclado la hace el usuario):
     adelantado.
   - La lista de dispositivos por ALSA puede dar nombres técnicos ("hw:0,0",
     perfiles de pipewire-alsa) en vez de nombres bonitos como en Windows. La
-    interfaz ya lista `input_devices()` tal cual; el selector funciona, solo
+    interfaz ya lista `input_devices` tal cual; el selector funciona, solo
     cambia el formato de los nombres.
 - Código: sin `#[cfg]` Linux/Windows: cpal funciona en todos los sistemas y la
   lógica que ya hay (alternativa H6 de dispositivo, normalize_gain, remuestreo a
@@ -47,7 +47,7 @@ micrófono y teclado la hace el usuario):
   1. `cargo build --release` (o run).
   2. Ajustes → selector de micrófono: deben aparecer los perfiles ALSA.
   3. Grabar un turno corto y comprobar que el medidor de nivel se mueve y que
-     llega la transcripción (ver [apartado 2](PORT-LINUX/AUDIO-RUNTIME.html#2-transcribers--whisper-rs-016-cuda-opcional)).
+     llega la transcripción (ver [apartado 2](AUDIO-RUNTIME.html#2-transcribers---whisper-rs-016-cuda-opcional)).
   4. Si el micro dice "dispositivo ocupado": probar `pw-cli` (¿está PipeWire
      vivo?) y cerrar las apps que retengan el micro (el navegador con la webcam).
 
@@ -79,12 +79,12 @@ micrófono y teclado la hace el usuario):
     más.
   - La medición REAL en este portátil la hace el usuario (lo pide la tarea):
     transcribir un turno de duración conocida con `small` y mirar el factor de
-    escala en el registro (whisper.cpp imprime "whisper_full: ... time = ...").
+    escala en el registro (whisper.cpp imprime "whisper_full:... time =...").
   - Si small con CPU no diera la talla, tiny/base están en el selector de la
     interfaz sin cambiar código.
 - Modelos: los mismos GGML de HuggingFace (repo ggerganov/whisper.cpp). La carpeta
   de destino pasa de `%APPDATA%\whispr-open\models` (Windows) a
-  `~/.local/share/whispr-open/models` (Linux) vía `dirs::data_dir()` - la
+  `~/.local/share/whispr-open/models` (Linux) vía `dirs::data_dir` - la
   traducción XDG estándar, sin cfg en el código. El VAD (`ggml-vad-q8.bin`) vive
   en la misma carpeta y sigue siendo opcional.
 
@@ -102,11 +102,11 @@ micrófono y teclado la hace el usuario):
   (`[target.'cfg(not(target_os = "linux"))'.dependencies] tray-icon` en
   Cargo.toml) y `src/tray.rs` ofrece un apaño bajo `#[cfg(target_os = "linux")]`
   que cumple el MISMO contrato que la bandeja real (constantes MENU_*,
-  `SystemTray::new()` que devuelve Ok con un aviso en el registro, campos
-  status_item/toggle_item con `set_text()` que no hacen nada y canal `events`
+  `SystemTray::new` que devuelve Ok con un aviso en el registro, campos
+  status_item/toggle_item con `set_text` que no hacen nada y canal `events`
   siempre vacío). `app.rs` (fuera del reparto de este port) no necesita cfg.
 - Efecto para quien use Linux: sin icono junto al reloj; todo el flujo vive en la
-  ventana principal (dictado, ajustes) + atajo ([apartado 4](PORT-LINUX/AUDIO-RUNTIME.html#4-hotkeyrs--backend-hyprland-socket-unix)) + botón de salir de la
+  ventana principal (dictado, ajustes) + atajo (hotkey) + botón de salir de la
   propia interfaz. La ventana se puede ocultar; para recuperarla, relanzar la app
   NO abre una segunda instancia cuando exista el guard de instancia única de Linux
   (single_instance.rs - módulo de OTRO agente, su apaño actual devuelve true
@@ -127,7 +127,10 @@ de hyprland.conf, lista de pruebas, permisos). Resumen:
 - Linux/Wayland: la app escucha en `$XDG_RUNTIME_DIR/whispr-open/hotkey.sock` y un
   bind de Hyprland le escribe `toggle`:
 
-      bind = $mainMod SHIFT, D, exec, echo toggle > $XDG_RUNTIME_DIR/whispr-open/hotkey.sock
+      bind = $mainMod SHIFT, D, exec, ~/.local/bin/silb-toggle
+
+(El comando `echo toggle > …hotkey.sock` de la primera versión NO vale: `open`
+no abre un socket. El guion y las alternativas están en HOTKEY-HYPR.md.)
 
 - El evento viaja por el mismo tipo de canal que en Windows
   (`GlobalHotKeyEvent` con campos públicos id/state - comprobado en
@@ -183,9 +186,9 @@ de hyprland.conf, lista de pruebas, permisos). Resumen:
   funcionaba en cualquier sistema: single_instance tiene apaños para no-Windows
   (módulo de otro agente) y el run de iced_winit no toca nada de Windows.
 - build.rs: ya tenía el bloque `#[cfg(not(windows))]` (no hace nada + rerun).
-  El camino de Windows (winresource + regenerar el .ico) solo compila en Windows:
+  El camino de Windows (winresource + regenerar el.ico) solo compila en Windows:
   `winresource` está en `[build-dependencies]` global, PERO su uso está dentro de
-  `#[cfg(windows)] fn main()`; en Linux el `main()` con cfg ni lo menciona, y
+  `#[cfg(windows)] fn main`; en Linux el `main` con cfg ni lo menciona, y
   cargo no enlaza winresource fuera del script de compilación (no se rompe). Se
   deja tal cual: es lo normal.
 
@@ -195,13 +198,13 @@ de hyprland.conf, lista de pruebas, permisos). Resumen:
   `[features] cuda = ["whisper-rs/cuda"]` (APAGADA por defecto, en los dos
   sistemas).
 - `tray-icon` movido a `[target.'cfg(not(target_os = "linux"))'.dependencies]`
-  (Linux sin bandeja: ver [apartado 3](PORT-LINUX/AUDIO-RUNTIME.html#3-trayrs--bandeja-pendiente-en-linux-decisión-honesta)).
+  (Linux sin bandeja: ver [apartado 3](AUDIO-RUNTIME.html#3-trayrs---bandeja-pendiente-en-linux-decisión-honesta)).
 - `winapi` movido a `[target.'cfg(target_os = "windows")'.dependencies]`
   (no compila fuera de Windows).
-- `global-hotkey` y `crossbeam-channel`: SIN cambios de sección (ver [apartado 4](PORT-LINUX/AUDIO-RUNTIME.html#4-hotkeyrs--backend-hyprland-socket-unix):
+- `global-hotkey` y `crossbeam-channel`: SIN cambios de sección (ver [apartado 4](AUDIO-RUNTIME.html#4-hotkeyrs---backend-hyprland-socket-unix):
   app.rs los usa sin cfg; x11-dl se carga en caliente).
 - NUEVO `[target.'cfg(unix)'.dependencies] libc = "0.2"` (cerrar el servidor de
-  IA; ver [apartado 5](PORT-LINUX/AUDIO-RUNTIME.html#5-llmrs--server-llm-en-linux)).
+  IA; ver [apartado 5](AUDIO-RUNTIME.html#5-llmrs---server-llm-en-linux)).
 - Nota de comprobación: en whisper-rs 0.16 la opción `cuda` EXISTE y el
   `default` ya va VACÍO (Cargo.toml.orig de 0.16.0: `default = []`), así que
   `default-features = false` en la práctica no cambia nada y se mantiene por
@@ -210,7 +213,7 @@ de hyprland.conf, lista de pruebas, permisos). Resumen:
 
 ## 8. Correcciones del run 6 (revisión del run anterior)
 
-- src/tray.rs (apaño de Linux): `crossbeam_channel::never().1` → `never()`
+- src/tray.rs (apaño de Linux): `crossbeam_channel::never.1` → `never`
   (la función devuelve un `Receiver<T>` directamente, no una pareja - comprobado
   en docs.rs/crossbeam-channel; el `.1` NO compila).
 - Las llaves y paréntesis de los ficheros del reparto comprobados con un lector
@@ -224,10 +227,10 @@ de hyprland.conf, lista de pruebas, permisos). Resumen:
 - Compilar el binario de verdad en Linux (al agente le está prohibido): el usuario
   debe lanzar `cargo build --release` y contar los errores de compilación que el
   análisis leyendo el código no pilla (cfg, APIs de crates que hayan cambiado).
-- Probar el micrófono de verdad ([apartado 1](PORT-LINUX/AUDIO-RUNTIME.html#1-audiors--captura-con-cpal-015)), transcribir de verdad ([apartado 2](PORT-LINUX/AUDIO-RUNTIME.html#2-transcribers--whisper-rs-016-cuda-opcional)), el bind de
-  Hyprland de verdad (el apartado de Hyprland tiene su propia página) y arrancar el servidor de IA de verdad
-  ([apartado 5](PORT-LINUX/AUDIO-RUNTIME.html#5-llmrs--server-llm-en-linux)).
-- Bandeja: parte pendiente ([apartado 3](PORT-LINUX/AUDIO-RUNTIME.html#3-trayrs--bandeja-pendiente-en-linux-decisión-honesta)) - hacen falta las librerías GTK y un host SNI;
+- Probar el micrófono de verdad ([apartado 1](AUDIO-RUNTIME.html#1-audiors---captura-con-cpal-015)), transcribir de verdad ([apartado 2](AUDIO-RUNTIME.html#2-transcribers---whisper-rs-016-cuda-opcional)), el bind de
+  Hyprland de verdad (apartado 4 HOTKEY-HYPR.md) y arrancar el servidor de IA de verdad
+  ([apartado 5](AUDIO-RUNTIME.html#5-llmrs---server-llm-en-linux)).
+- Bandeja: parte pendiente ([apartado 3](AUDIO-RUNTIME.html#3-trayrs---bandeja-pendiente-en-linux-decisión-honesta)) - hacen falta las librerías GTK y un host SNI;
   decisión de producto pendiente (¿vale la pena para Hyprland?).
 - La tarea hermana "Parte 1" (inventario) no estaba subida a origin al hacer este
   trabajo (fetch origin no mostró feature/port-linux-inventario); la fusión final

@@ -1840,11 +1840,26 @@ impl WhisprApp {
             c,
             ty,
         ));
+        // E15: el backend que trae ESTE binario (cpu / cuda / vulkan). Es solo
+        // informativo: dice por qué el dictado puede ir lento en un equipo sin GPU.
+        let backend_estado = match crate::transcribe::backend_name() {
+            "cpu" => "cpu — sin GPU: el dictado puede no seguir el tiempo real",
+            "cuda" => "cuda — GPU NVIDIA",
+            "vulkan" => "vulkan — GPU AMD o Intel",
+            otro => otro,
+        };
         // (Sin bloque «Dictado (avanzado)»: duplicaba los sliders de la
         // pestaña Dictado — mismo ajuste, dos sitios donde tocarlo.)
         col = col.push(section_block(
             "Dónde queda todo",
             design_card(vec![
+                preference_row(
+                    "Backend de transcripción",
+                    Some(backend_estado),
+                    no_control(),
+                    c,
+                    ty,
+                ),
                 preference_row(
                     "Registro de la app",
                     Some(&log_path),

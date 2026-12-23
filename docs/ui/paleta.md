@@ -7,14 +7,14 @@
 calcula por su cuenta.
 
 La causa está en `src/theme.rs`: la paleta activa viaja en un `thread_local`
-(`OVERRIDE`) que `WhisprApp::view()` ponía con un `PaletteOverrideScope` que
-**se soltaba al volver de `view()`**. iced evalúa los estilos de los widgets
+(`OVERRIDE`) que `WhisprApp::view` ponía con un `PaletteOverrideScope` que
+**se soltaba al volver de `view`**. iced evalúa los estilos de los widgets
 (tarjetas, botones, campos) al **dibujar**, o sea *después*: cuando corrían,
 `tokens(theme)` ya no encontraba paleta y devolvía los colores de serie. Y el
 `Theme` de la ventana principal se pedía con `theme::custom(dark)`, que tampoco
 lleva la paleta del usuario.
 
-Prueba (log de la app, `log!` temporal dentro de `tokens()`, build anterior al
+Prueba (log de la app, `log!` temporal dentro de `tokens`, build anterior al
 arreglo, con `"accent": "#00AAFF"` en el config):
 
 ```
@@ -26,9 +26,9 @@ El mismo frame tenía la paleta del usuario y, unas líneas después, la de seri
 
 ## El arreglo
 
-- `WhisprApp::view()` deja la paleta puesta con `theme::set_palette_override(...)`
+- `WhisprApp::view` deja la paleta puesta con `theme::set_palette_override(...)`
   y **no la suelta**: el dibujo del frame llega después.
-- El `Theme` de la ventana principal sale de `WhisprApp::theme()`, que ya
+- El `Theme` de la ventana principal sale de `WhisprApp::theme`, que ya
   resolvía la paleta (`custom_with_palette`), en vez de `theme::custom(dark)`.
 - Selector con el ratón: cada campo de la paleta lleva una fila de **muestras
   clicables** (`PaletteField::swatches`) que aplica y guarda ese color al

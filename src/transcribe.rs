@@ -504,7 +504,9 @@ impl WhisperEngine {
         // promesa de GPU (si no hay dispositivo utilizable, whisper cae a CPU).
         // El detalle de dispositivos (cuántos, cuáles) solo lo escribe ggml por
         // stderr, que la app no tiene.
-        let gpu = use_gpu();
+        // El `sin_gpu` es de Linux/Vulkan: el arranque descartó todos los ICD
+        // porque el cargador se cae al sondearlos (ver src/vulkan_icd.rs).
+        let gpu = use_gpu() && !crate::vulkan_icd::sin_gpu();
         crate::log!(
             "transcribe",
             "backend compilado: {} (use_gpu={}; sin dispositivo GPU utilizable se usa CPU)",

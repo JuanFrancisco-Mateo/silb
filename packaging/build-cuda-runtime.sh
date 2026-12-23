@@ -83,7 +83,7 @@ for f in $DLLS; do copy_one "$BIN/$f" "$DEST"; done
 echo "---------------------------------------------"
 echo "runtime: $bytes B ($((bytes / 1024 / 1024)) MB) en $DEST"
 if [ "$fail" != 0 ]; then
-  echo "FALLO: falta el runtime CUDA 12; el instalador offline no se puede compilar" >&2
+  echo "FALLO: falta el runtime CUDA 12; los instaladores no se pueden compilar" >&2
   exit 1
 fi
-echo "OK: runtime CUDA 12 listo para el instalador offline (/DMyOffline)"
+echo "OK: runtime CUDA 12 listo para el pack y los instaladores"

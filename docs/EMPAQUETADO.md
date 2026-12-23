@@ -6,16 +6,16 @@
 Objetivo: convertir `target/release/silb.exe` en algo que se pueda instalar y que
 dé confianza en Windows 10/11.
 
-Estado al cerrar la **0.3.0 (11/09/2026)**: instalador Inno Setup
+Estado al cerrar la **Fase 5 (R7, 11/09/2026, v0.3.0)**: instalador Inno Setup
 que funciona (objetivo ≤25 MiB, sin admin, `%LOCALAPPDATA%\Programs\Silb`), icono
 `.ico` en varios tamaños (16/24/32/48/64/128/256, color `#7C6CFF`, fondo
 transparente) generado por código y metido dentro del `.exe` y en los accesos
 directos, y la versión portable = el propio `.exe` release (sin instalador). Las
 medidas reales de ligereza están abajo ([apartado 8](EMPAQUETADO.html#8-medidas-de-ligereza-reales-r6-11092026)).
 
-**Cambios en la 0.3.0:** subida de versión 0.2.0 → 0.3.0 (cierre de la etapa
+**Cambios en R7 (Fase 5):** subida de versión 0.2.0 → 0.3.0 (cierre de la fase 5
 con la personalización completa ya dentro del binario final: sección Imágenes en
-Ajustes, colores editables, animación por frames). Medidas reales actualizadas en el
+Ajustes, colores editables, animación por frames). Medidas reales actualizadas en
 [apartado 8.4](EMPAQUETADO.html#84-decisión-sobre-prerroll-y-carga-del-modelo).
 
 ---
@@ -66,7 +66,7 @@ Qué lleva el instalador:
 | `target/release/silb.exe` (tras Personalización I+II+III, feat `image` activada) | 47.178.240 B (44,99 MiB) |
 | `packaging/Output/silb-0.2.0-setup.exe` (R6 inicial, feat `image` desactivada) | 23.769.034 B (22,67 MiB) |
 | `packaging/Output/silb-0.2.0-setup.exe` (tras Personalización III, feat `image` activa) | 24.332.697 B (23,21 MiB) |
-| `packaging/Output/silb-0.3.0-setup.exe` (0.3.0, con personalización completa) | (medido en el [apartado 8.4](EMPAQUETADO.html#84-decisión-sobre-prerroll-y-carga-del-modelo)) |
+| `packaging/Output/silb-0.3.0-setup.exe` (R7, v0.3.0 con personalización completa) | (medido en [apartado 8.4](EMPAQUETADO.html#84-decisión-sobre-prerroll-y-carga-del-modelo)) |
 
 La compresión LZMA2/ultra64 baja el binario de ~45 MiB a ~23 MiB (~52 % del
 original). Objetivo ≤25 MiB: **CUMPLIDO** (1,79 MiB de margen incluso con la
@@ -89,19 +89,21 @@ caja aislada). Exige **firma de código** obligatoria y un manifiesto
 ## 2. Firma de código
 
 Hace falta para que Windows SmartScreen no enseñe el aviso de "editor
-desconocido" y para MSIX.
+desconocido" y para MSIX. La decisión completa -opciones, precios de 2026 y
+plan del pipeline- está en [`FIRMA.md`](FIRMA.md).
 
-- **Certificado**: uno de firma de código (OV u EV) de una autoridad (DigiCert,
+- **Certificado**: uno de firma de código (OV o EV) de una autoridad (DigiCert,
   Sectigo, SSL.com), o uno autofirmado para pruebas internas.
-  - EV da buena reputación desde el primer día en SmartScreen; OV la va
-    acumulando con el tiempo. Para empezar, un certificado de prueba local sirve
-    para validar el proceso.
-- **Herramienta**: `SignTool.exe sign /fd SHA256 /a /tr http://timestamp.digicert.com ...`.
-- **Dónde firmar**: en el sistema de integración, con el `.pfx` guardado como
-  secreto (nunca en el repo). Hay que firmar **tanto el `.exe` portable como el
-  instalador** (Inno permite firmar el `Setup.exe` al final con la directiva
-  `SignTool` en la sección `[Setup]`, por ejemplo:
-  `SignTool=ByParam /f $qcertfile /p $qcertpass /fd SHA256 /tr http://timestamp.digicert.com $f`).
+  - Desde 2024 **EV ya no evita el aviso de SmartScreen el primer día**: OV y
+    EV acumulan reputación igual. EV solo compensa para firmar controladores.
+  - La clave privada ya no puede ir en un `.pfx`: desde junio de 2023 la
+    CA/B Forum exige token FIPS o HSM en la nube. Un `.pfx` solo vale para
+    pruebas locales.
+- **Herramienta**: `SignTool.exe sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256...`.
+- **Dónde firmar**: en el sistema de integración, con token/HSM o con Azure
+  Artifact Signing (sin hardware). Hay que firmar **tanto el `.exe` portable
+  como el instalador** (Inno permite firmar el `Setup.exe` al final con la
+  directiva `SignTool` en la sección `[Setup]`).
 - **Windows te va a frenar**: sin firma, SmartScreen saca "Windows protected your
   PC" y hay que pulsar "Más información → Ejecutar de todos modos". Con OV/EV
   firmado, el aviso desaparece a medida que se gana reputación.
@@ -109,8 +111,10 @@ desconocido" y para MSIX.
 ### Estado R6
 
 **Sin firma** en el proceso actual - se activará cuando haya un certificado
-OV/EV. El `.iss` está listo para añadir la directiva `SignTool` en cuanto llegue
-el `.pfx`. NO se ha simulado ni inventado ningún certificado.
+OV/EV o una cuenta de Azure Artifact Signing. El `.iss` está listo para añadir
+la directiva `SignTool` en cuanto llegue el certificado. NO se ha simulado ni
+inventado ningún certificado. La recomendación y los pasos exactos están en
+[`FIRMA.md`](FIRMA.md).
 
 ---
 
@@ -154,7 +158,7 @@ el `.pfx`. NO se ha simulado ni inventado ningún certificado.
 - Un único sitio manda: la `version` de `Cargo.toml`. El instalador lee la
   versión de la variable de entorno `WHISPR_VERSION` (o del define
   `/DWHISPR_VERSION=`) y, si no hay ninguna, usa la que trae
-  `packaging/silb.iss` en `MyAppVersion` (hoy `0.9.0`). Al subir de
+  `packaging/silb.iss` en `MyAppVersion` (hoy `0.8.0`). Al subir de
   versión se cambian `Cargo.toml`, la entrada `whispr-open` de `Cargo.lock` y
   ese define.
 - Convención de commits (opcional): prefijos `feat:` / `fix:` / `docs:` /
@@ -224,56 +228,74 @@ Inno Setup 6.7.3 está instalado por usuario en
 por defecto del script (`MyAppVersion`, hoy **0.9.0**). Al subir de versión se
 cambian `Cargo.toml`, `Cargo.lock` y ese define.
 
-#### Cuatro artefactos, dos descargas (0.9.0)
+#### Artefactos de la release (1.0)
 
-El usuario **elige entre dos descargas y las dos instalan la misma app**; lo que
-cambia es de dónde sale la parte de CUDA, no lo que se instala. Dos ficheros más
-no se eligen: los baja el instalador cuando hacen falta, y el runtime CUDA solo
-la primera vez.
+Desde la 1.0 el setup es **solo online**: se publica el instalador normal y el
+resto de piezas viajan como assets o se las baja el instalador al vuelo. Nadie
+elige "CPU", "CUDA" ni "Vulkan": lo decide la GPU detectada.
 
 | Fichero | Quién lo baja | Lleva | Comprimido (lzma2/ultra64) |
 |---|---|---|---|
-| `silb-<v>-setup.exe` | **el normal**: cualquiera con internet | build CPU + build Vulkan + `vendor\llama\` **sin** `cuda\` | **21.733.979 B (20,73 MiB)** |
-| `silb-<v>-offline-setup.exe` | equipos sin red (la 0.9.0 es la última que lo lleva) | build CPU + build CUDA + runtime CUDA 12 + build Vulkan + `vendor\llama\` | **476.407.477 B (454,35 MiB)** |
-| `silb-cuda-pack-<v>.exe` | **no lo elige nadie**: lo baja el online | solo el build CUDA | **31.969.784 B (30,49 MiB)** |
-| `silb-cuda-runtime-12.exe` | **no lo elige nadie**: lo baja el online una sola vez | runtime CUDA 12 (3 DLL, 772 MB sin comprimir) | **441.617.411 B (421,16 MiB)**, en su release `cuda-runtime-12` |
+| `silb-<v>-setup.exe` | **el normal**: el instalador que se publica | build CPU + **build Vulkan** + `vendor\llama\` **sin** `cuda\` | **21.738.752 B (20,73 MiB)** |
+| `silb-cuda-pack-<v>.exe` | **no lo elige nadie**: lo baja el online | **solo el build CUDA** (`silb-cuda.exe`) | 31.969.782 B (30,5 MiB); antes 464.216.383 B porque llevaba las DLL |
+| `silb-cuda-runtime-12.exe` | **no lo elige nadie**: lo baja el online, **una sola vez** | runtime CUDA 12 (3 DLL, 772 MB sin comprimir) | 441.617.411 B (421,2 MiB), en su propio release (`cuda-runtime-12`) |
 
-Medido el 10/11/2026 con el `ISCC` de Inno 6.7.3 sobre el árbol de la 0.9.0. Cada
-pack sale con su `.sha256` al lado y los instaladores llevan
-`ProductVersion = 0.9.0` estampado.
+Medido el 08/11/2026 con el `ISCC` de Inno 6.7.3 (el online, con un
+`/DPACKURL` + `/DPACKSHA256` de prueba: los definitivos los escribe
+`build-installers.sh`). El exe Vulkan pesa **79.909.888 B (76,21 MiB)** y el de
+CPU 23.763.968 B (22,66 MiB), pero el instalador normal solo crece de 14,72 a
+**20,73 MiB**: la compresión sólida comparte casi todo el diccionario entre los
+dos binarios, porque son el mismo crate con otro backend de ggml detrás. O sea
+que los ~35-45 MB que se estimaron al diseñar la 0.9 se quedan en la mitad.
 
 Lo decide la **presencia de un define** (ISPP no compara bien texto con número):
 
 ```cmd
-:: 1) ONLINE (sin defines): el que se publica, ~21 MB. El runtime y el pack se bajan
-::    al instalar si hay GPU NVIDIA; las dos URLs y los dos hashes van incrustados
-::    (/DPACKURL, /DPACKSHA256, /DRUNTIMESHA256).
+:: 1) ONLINE (sin defines): el que se publica, ~21 MB. Lleva CPU + Vulkan dentro;
+::    el runtime y el pack CUDA se bajan al instalar si hay GPU NVIDIA; las dos
+::    URLs y los dos hashes van incrustados (/DPACKURL, /DPACKSHA256,
+::    /DRUNTIMESHA256).
 "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" /Q packaging\silb.iss
 
-:: 2) OFFLINE (/DMyOffline): las tres versiones dentro, ~476 MB, sin red.
-"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" /Q /DMyOffline packaging\silb.iss
-
-:: 3) RUNTIME CUDA (/DMyRuntime): solo las 3 DLL, en un asset fijo que se sube una
+:: 2) RUNTIME CUDA (/DMyRuntime): solo las 3 DLL, en un asset FIJO que se sube una
 ::    vez por versión mayor de CUDA (no cambia entre releases de Silb).
 "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" /Q /DMyRuntime packaging\silb.iss
 
-:: 4) PACK (/DMyPack): solo [Files] (binario CUDA), se aplica encima de una
+:: 3) PACK (/DMyPack): solo [Files] (binario CUDA), se aplica encima de una
 ::    instalación ya hecha y NO crea desinstalador ni accesos directos.
 "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" /Q /DMyPack packaging\silb.iss
 ```
 
-Los cinco se encadenan con `bash packaging/build-installers.sh [version]`: runtime
-(si falta) → `.sha256` → pack → `.sha256` → binarios sueltos de CPU y Vulkan →
-`.sha256` → instalador normal con los hashes y la URL ya puestos → instalador
-online total con los cuatro hashes. **Si se reconstruye el pack o el runtime, hay
-que recompilar el online**: la URL y el hash van dentro y un hash viejo da "El
-hash del archivo es incorrecto" y cae a CPU.
+Los cinco artefactos de cada release (pack, exes sueltos de CPU y Vulkan,
+instalador normal y online total) se encadenan con
+`bash packaging/build-installers.sh [version]`: runtime (si falta) → `.sha256` →
+pack → `.sha256` → exes sueltos → `.sha256` → instalador normal con los hashes y
+la URL ya puestos → instalador online total con los cuatro hashes. **Si se
+reconstruye el pack o el runtime, hay que recompilar el online**: la URL y el
+hash van dentro y un hash viejo da "El hash del archivo es incorrecto" y cae a
+CPU.
 
-#### Cuarto artefacto: el instalador online total (0.9.1)
+#### Histórico: el instalador offline (hasta la 0.9.1)
 
-Desde la 0.9.1 hay un cuarto fichero para probar el camino de la 1.0 sin quitar
-nada: `silb-<v>-online-setup.exe` (9,73 MiB) **no lleva ningún binario de la
-app**. Los builds se publican sueltos como assets del release
+Hasta la 0.9.1 se publicó `silb-<v>-offline-setup.exe` (~476 MB) para equipos sin
+red: llevaba dentro los builds CPU, CUDA y Vulkan, el runtime CUDA 12 y
+`vendor\llama\`. **La 1.0 ya no lo publica.** El modo `/DMyOffline` sigue en
+`packaging\silb.iss` y se puede compilar a mano si hace falta, pero
+`build-installers.sh` no lo produce y no se sube a ningún release.
+
+| Fichero | Quién lo bajaba | Llevaba | Comprimido (lzma2/ultra64) |
+|---|---|---|---|
+| `silb-<v>-offline-setup.exe` | equipos sin red | build CPU + build CUDA + runtime CUDA 12 + **build Vulkan** + `vendor\llama\` | ~476 MB |
+
+```cmd
+:: Compilación manual del histórico (no se publica desde la 1.0).
+"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" /Q /DMyOffline packaging\silb.iss
+```
+
+#### El instalador online total (0.9.1)
+
+Desde la 0.9.1 hay además `silb-<v>-online-setup.exe` (9,73 MiB), que **no lleva
+ningún binario de la app**. Los builds se publican sueltos como assets del release
 (`silb-cpu-<v>.exe` 23,7 MB, `silb-vulkan-<v>.exe` 79,9 MB y el
 `silb-cuda-pack-<v>.exe` de siempre, 30,5 MB) y el instalador baja el que toque
 tras detectar la GPU:
@@ -292,8 +314,8 @@ ISCC.exe /Q /DMyThin /DWHISPR_VERSION=0.9.1 /DPACKSHA256=<h> /DCPUSHA256=<h> ^
 
 Diferencia con el normal: **aquí la descarga no es opcional**. Sin binario no hay
 app, así que un 404, un hash que no cuadra o una cancelación paran la instalación
-(código de salida distinto de 0) con el mensaje `OnlineFail`, que manda al
-instalador sin conexión. El normal sigue sin abortar nunca: se queda en CPU.
+(código de salida distinto de 0) con el mensaje `OnlineFail`, que explica las
+salidas reales (ver abajo). El normal sigue sin abortar nunca: se queda en CPU.
 
 Para probarlo sin publicar nada hay parámetros de URL y hash en la línea de
 comandos (`/CPUURL`, `/VULKANURL`, `/PACKURL`, `/RUNTIMEURL` y sus `...SHA256`).
@@ -305,61 +327,99 @@ silb-0.9.1-online-setup.exe /VERYSILENT /FORCECPU /DIR=C:\Temp\silb ^
   /CPUURL=http://127.0.0.1:8099/silb-cpu-0.9.1.exe /CPUSHA256=<h>
 ```
 
-**Qué hace el online con la GPU** (`UseCuda`, en `[Code]`):
+#### Si falla la descarga del instalador online total
 
-1. `nvidia-smi.exe --query-gpu=name --format=csv,noheader` con código de salida
-   0 (se invoca con `{sysnative}`: `{sys}` es SysWOW64 y ahí no está). Si no,
-   WMI `Win32_VideoController` con "NVIDIA" en el nombre. **No se exige VRAM ni
-   runtime CUDA instalado**: el runtime se descarga aparte, y solo la primera vez.
-2. Con GPU pide confirmación y baja `silb-cuda-runtime-12.exe` (si `{app}` no
-   tiene ya las DLL) y `silb-cuda-pack-<v>.exe` del release con
-   `TDownloadWizardPage`; el SHA-256 de los dos es **obligatorio**.
-3. Aplica primero el runtime y luego el pack, en silencio y por encima de `{app}`:
+El mensaje `OnlineFail` (español e inglés) ya **no** remite al instalador sin
+conexión, que la 1.0 no publica. Dice lo que sí hay hoy:
+
+1. **Reintentar** con conexión: el instalador se queda en la página lista y se
+   vuelve a pulsar Siguiente.
+2. **Instalador normal** `silb-<v>-setup.exe` (~21 MB): trae los binarios CPU y
+   Vulkan dentro y nunca aborta por red; el pack CUDA lo baja después si hay GPU
+   NVIDIA.
+3. **Binarios sueltos del release** `silb-cpu-<v>.exe` y `silb-vulkan-<v>.exe`,
+   cada uno con su `.sha256` publicado al lado en la página del release
+   (`certutil -hashfile silb-cpu-<v>.exe SHA256` y comparar con el fichero).
+   Son los mismos bytes que descarga el online total.
+4. Solo para quien sepa compilar: el instalador sin conexión sigue compilándose a
+   mano con `/DMyOffline` (ver el apartado histórico de arriba); no se publica
+   como descarga.
+
+**Qué hace el instalador con la GPU** (`ProbeGpu`, en `[Code]`; una sola pasada
+de WMI, cacheada, porque `[Files]` la consulta una vez por fichero):
+
+1. Una consulta a WMI `Win32_VideoController` recorre **todos** los adaptadores
+   de vídeo y se queda con el de más prioridad, clasificando por nombre:
+   `NVIDIA` → CUDA; `AMD` / `RADEON` / `ADVANCED MICRO DEVICES` / `INTEL` /
+   `ARC` / `IRIS` / `UHD GRAPHICS` → Vulkan; nada → CPU. En un portátil híbrido
+   con Intel + NVIDIA gana NVIDIA (CUDA); con Intel + Radeon gana la Radeon
+   (Vulkan, nombrando la dedicada).
+2. Si WMI no devuelve nada reconocible, `nvidia-smi.exe --query-gpu=name` con
+   código de salida 0 sigue confirmando CUDA (se invoca con `{sysnative}`:
+   `{sys}` es SysWOW64 y ahí no está). **No se exige VRAM ni runtime CUDA
+   instalado**: el runtime se descarga aparte, y solo la primera vez.
+3. Con GPU NVIDIA (online) pide confirmación y baja `silb-cuda-runtime-12.exe` (si
+   `{app}` no tiene ya las DLL) y `silb-cuda-pack-<v>.exe` del release con
+   `TDownloadWizardPage`; el SHA-256 de los dos es **obligatorio**. Con GPU AMD
+   o Intel no hay nada que descargar: el exe Vulkan ya viene dentro.
+4. Aplica primero el runtime y luego el pack, en silencio y por encima de `{app}`:
    las tres DLL al lado del ejecutable (de ahí las resuelve Windows) y después el
    `silb.exe` CUDA. Si el runtime falla no se aplica el exe CUDA: quedaría un
    binario CUDA sin sus DLL y la app no arrancaría.
-4. **Nunca aborta.** Sin red, 404, hash que no cuadra o el usuario dice que no →
-   instala en CPU, escribe `backend.txt` con `backend=cpu` y avisa "Sin
-   aceleración por GPU: se puede añadir después." (en instalación silenciosa
-   eso es lo único que se ve, junto con `gpu=` y `aviso=`).
+5. **Nunca aborta.** Sin red, 404, hash que no cuadra o el usuario dice que no →
+   el online se queda con el `silb.exe` de CPU que ya copió `[Files]` (por eso
+   el online copia también el de CPU en equipos NVIDIA: es el que el pack
+   reemplaza), escribe `backend.txt` con `backend=cpu` y avisa "Sin aceleración
+   por GPU: se puede añadir después." (en silencioso eso es lo único que se ve,
+   junto con `gpu=` y `aviso=`).
+
+`backend.txt` deja `backend=cuda|vulkan|cpu`, `gpu=<nombre del adaptador>` y
+`aviso=<mensaje final>`. Ganchos de prueba (documentados en la cabecera del
+`.iss`): `/FORCECPU`, `/FORCECUDA`, `/FORCEVULKAN` y la variable de entorno
+`WHISPR_GPU_OVERRIDE="<nombre de GPU>"`, que sustituye lo que dice WMI y sirve
+para ejercitar la rama AMD en un equipo sin AMD.
 
 El desinstalador limpia las tres DLL del pack con `[UninstallDelete]`: sin eso
 quedaban 772 MB en `{app}` (el instalador online no las conoce como suyas).
 
-**Por qué las DLL van en un asset aparte y no en el pack.** El binario CUDA
-importa solo dos DLL (`cudart64_12.dll` 583.680 B y `cublas64_12.dll`
-102.518.272 B), pero `cublas64_12.dll` importa **estáticamente**
-`cublasLt64_12.dll` (668.669.952 B): sin esa tercera el proceso no llega a
-arrancar en un equipo sin el kit CUDA en el PATH. Son 465 MB sin comprimir
-(421 MiB con lzma2) que **no cambian nunca** entre versiones de Silb: subirlos en
-cada release multiplicaba el peso de cada publicación por diez sin motivo. Por eso
-el runtime tiene su propio release (`cuda-runtime-12`), se sube una vez y el
-instalador solo lo baja si `{app}` no tiene ya `cublasLt64_12.dll` (una
-actualización no lo vuelve a pedir). El pack de cada versión queda en el exe CUDA,
-30,49 MiB. Las tres DLL las copia `bash packaging/build-cuda-runtime.sh` a
-`packaging\build\cuda12\` (idempotente, verifica tamaño y sha256; no va a git).
+**Por qué las DLL van en un asset aparte y no en el pack.** El binario CUDA importa
+solo dos DLL (`cudart64_12.dll` 583.680 B y `cublas64_12.dll` 102.518.272 B), pero
+`cublas64_12.dll` importa **estáticamente** `cublasLt64_12.dll` (668.669.952 B):
+sin esa tercera el proceso no llega a arrancar en un equipo sin el kit CUDA en
+el PATH. Son 465 MB sin comprimir (~421 MB con lzma2) que **no cambian nunca**
+entre versiones de Silb: subirlos en cada release multiplicaba el peso de cada
+publicación por diez sin motivo. Por eso el runtime tiene su propio release
+(`cuda-runtime-12`), se sube **una vez** y el instalador solo lo baja si `{app}`
+no tiene ya `cublasLt64_12.dll` (una actualización no lo vuelve a pedir). El pack
+de cada versión queda en el exe CUDA, 30,5 MiB. Las tres DLL las copia
+`bash packaging/build-cuda-runtime.sh` a `packaging\build\cuda12\` (idempotente,
+verifica tamaño y sha256; no va a git).
 
 **Licencia del runtime.** Las tres DLL son redistribuibles: el *CUDA Toolkit
 Supplement to Software License Agreement for NVIDIA Software Development Kits*
-lo dice en el apartado 2.2 "Distribution" ("The portions of the SDK that are distributable
-under the Agreement are listed in Attachment A") y en el apartado 2.6 "Attachment A", que
+lo dice en apartado 2.2 "Distribution" ("The portions of the SDK that are distributable
+under the Agreement are listed in Attachment A") y en apartado 2.6 "Attachment A", que
 incluye `cudart.dll` y `cublas.dll` / `cublasLt.dll` "including certain
 variations of these files that have version number or architecture specific
 information embedded in the file name" - o sea `cudart64_12.dll`,
 `cublas64_12.dll` y `cublasLt64_12.dll`. Texto en `docs.nvidia.com/cuda/eula/`
-(`index.html`, apartados 2.2 y 2.6); se cita tal cual, sin copiar la URL del PDF.
+(`index.html`, apartado 2.2 y apartado 2.6); se cita tal cual, sin copiar la URL del PDF.
 
-**Qué compilar antes (el online empaqueta `target/release/silb.exe`).** El
-online y el offline toman el build CPU de `packaging\build\silb-cpu.exe` y el
-CUDA de `packaging\build\silb-cuda.exe` (o `WHISPR_CUDA_EXE`). `--features cuda`
-deja el exe CUDA en `target/release`, así que el último `cargo build --release`
-tiene que ser el de CPU antes de copiar el CUDA aparte: si no, el instalador
-sale con un binario que necesita el runtime 12 y `cuda\`. El tamaño lo delata
-(23,6 MB CPU frente a 49,8 MB CUDA).
+**Qué compilar antes.** El instalador normal empaqueta `target/release/silb.exe`
+(build CPU) y `packaging\build\silb-vulkan.exe`; el pack CUDA necesita
+`packaging\build\silb-cuda.exe` (o `WHISPR_CUDA_EXE`) y las tres DLL de
+`packaging\build\cuda12\`. El exe Vulkan se compila con
+`VULKAN_SDK=<sdk> CARGO_TARGET_DIR=E:\vk cargo build --release --features vulkan`
+(el target corto es obligatorio: con el `target` dentro del repo, el cmake de
+ggml-vulkan revienta con `FTK1011` al pasar de la longitud de ruta). `--features
+cuda` deja el exe CUDA en `target/release`, así que el último `cargo build
+--release` tiene que ser el de CPU antes de copiar el CUDA aparte: si no, el
+instalador sale con un binario que necesita el runtime 12 y `cuda\`. El tamaño lo
+delata (23,8 MB CPU, 49,9 MB CUDA, 79,9 MB Vulkan).
 
 **Actualizar encima de una instalación CUDA: `cuda\` se queda a propósito.** Si
-alguien que instaló el pack se pasa al instalador online (o al offline en un
-equipo que ya no se considera GPU), el exe CUDA se sustituye por el de CPU y
+alguien que instaló el pack se pasa al instalador normal en un equipo que ya no
+se considera GPU, el exe CUDA se sustituye por el de CPU y
 `backend.txt` pasa a `cpu`, pero los 656 MB de `vendor\llama\cuda\` siguen
 en disco y el servidor de IA los sigue usando con la GPU (`src/llm.rs`,
 `vendored_cuda_dir_in`), que es lo que esa persona quería al instalar el pack.
@@ -386,12 +446,25 @@ la licencia MIT antes de pedir confirmación.
 ### 7.3 Smoke test (instalar + arrancar + desinstalar)
 
 ```cmd
-:: Instalar (silencioso, sin wizard). Con el .iss de la 0.8.0 el online necesita
+:: Instalar (silencioso, sin wizard). Con el .iss de la 0.9.0 el online necesita
 :: los dos hashes: /DPACKSHA256=<hash de silb-cuda-pack-<v>.exe> y
 :: /DRUNTIMESHA256=<hash de silb-cuda-runtime-12.exe>. Para probar sin publicar,
-:: sirve un servidor local (python -m http.server 8899 en packaging\Output) y pasa
-:: /PACKURL=http://127.0.0.1:8899/... /RUNTIMEURL=http://127.0.0.1:8899/...
+:: sirve un servidor local: `python -m http.server 8899` en packaging\Output y
+:: /DPACKURL=http://127.0.0.1:8899/... /DRUNTIMEURL=http://127.0.0.1:8899/...
 packaging\Output\silb-0.9.0-setup.exe /SP- /S /SILENT /SUPPRESSMSGBOXES /NORESTART
+
+:: Las tres ramas, sin tocar la instalación del usuario (carpeta temporal) y con
+:: el log del propio instalador (/LOG) para ver qué detectó:
+packaging\Output\silb-0.9.0-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS ^
+  /DIR="%TEMP%\silb-vk" /FORCEVULKAN /LOG="%TEMP%\silb-vk.log"
+packaging\Output\silb-0.9.0-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS ^
+  /DIR="%TEMP%\silb-cpu" /FORCECPU /LOG="%TEMP%\silb-cpu.log"
+set WHISPR_GPU_OVERRIDE=AMD Radeon RX 6600
+packaging\Output\silb-0.9.0-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS ^
+  /DIR="%TEMP%\silb-amd" /LOG="%TEMP%\silb-amd.log"
+set WHISPR_GPU_OVERRIDE=
+:: Esperado en %TEMP%\silb-*\backend.txt: backend=vulkan (79.909.888 B),
+:: backend=cpu (23.763.968 B) y backend=vulkan con gpu=AMD Radeon RX 6600.
 
 :: Verificar que el icono está incrustado:
 powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; [System.Drawing.Icon]::ExtractAssociatedIcon('%LOCALAPPDATA%\Programs\Silb\silb.exe')"
@@ -476,7 +549,7 @@ coste de 1-2 s en la primera pulsación del atajo se paga al empezar la sesión,
 a mitad del dictado. Si no quieres ese gasto de RAM, basta cambiar el modelo a
 `tiny` en Ajustes → Modelo (~75 MB en disco, +80 MB en RAM).
 
-### 8.5 Medidas reales de la 0.3.0 (11/09/2026)
+### 8.5 Medidas reales de R7 (Fase 5, 11/09/2026, v0.3.0)
 
 Cierre de la fase 5 con la subida de versión 0.2.0 → 0.3.0 y el binario final con
 la personalización completa dentro (Ajustes por secciones + colores + imágenes y
@@ -543,10 +616,10 @@ punto:
    tres DLL del runtime según lo que detecta, y lo deja escrito en
    `{app}\backend.txt`.
 3. **Que no pese 500 MB** → el instalador normal son **14,71 MiB**; el pack
-   (**442,71 MiB**) es un asset aparte que solo se baja si hay GPU. Quien no
-   quiera depender de internet tiene el **offline (444,54 MiB)**, que también
-   decide solo. Antes eran 547 MB para todo el mundo porque el base metía el
-   runtime de CUDA de todas formas.
+   (**442,71 MiB**) es un asset aparte que solo se baja si hay GPU. En la 0.8.0
+   había además un **offline (444,54 MiB)** para quien no tuviera red; la 1.0 lo
+   retiró y el setup es solo online. Antes eran 547 MB para todo el mundo porque
+   el base metía el runtime de CUDA de todas formas.
 4. **Encaja en el empaquetado, no en la app** → todo en `packaging/`
    (`silb.iss`, `build-cuda-runtime.sh`, `build-installers.sh`).
 
@@ -582,5 +655,5 @@ el runtime 12 esté instalado (viaja en el pack) ni que haya VRAM:
   de IA (`vendor\llama\`) va en CPU. No hay modelo que no quepa.
 - **Caso conocido**: una NVIDIA tan vieja que CUDA 12 no la soporte instalará
   el binario CUDA y puede fallar al transcribir. Es el precio de no pedir nada
-  al usuario; la salida es volver a ejecutar el instalador con `/FORCECPU` (o el
-  offline, que se puede forzar igual).
+  al usuario; la salida es volver a ejecutar el instalador con `/FORCECPU` (o
+  compilar el antiguo offline a mano, que se puede forzar igual).

@@ -4,9 +4,73 @@ Formato inspirado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 Las fechas son de la sesión de cierre correspondiente (rama `native-iced` salvo
 indicación).
 
-## [0.9.1] — 2026-12-13
+## [0.9.2] - 2026-12-23 (prerelease)
 
-Versión de prueba del camino «todo se descarga»: un instalador de 9,73 MiB que
+Versión de correcciones sobre la 0.9.1. El formato de `config.json` no cambia
+(salvo que la IA viene apagada por defecto si no había nada guardado). Deja de
+publicarse el instalador offline, adelanto del camino único de la 1.0.
+
+### Añadido
+
+- **Aviso de backend CPU** (`src/ui/shell.rs`, `src/ui/settings.rs`). Con el
+  binario de CPU (equipo sin GPU o `/FORCECPU`) la ventana principal avisa de
+  que el dictado puede no seguir el tiempo real, sin bloquear nada, y Ajustes →
+  Avanzado tiene la fila "Backend de transcripción" (cpu / cuda / vulkan). Con
+  CUDA o Vulkan el aviso no aparece. Test que cubre las tres ramas.
+- **`docs/PRIVACIDAD.md`**: qué hace cada modo de IA, que nada sale del equipo
+  salvo que se elija proveedor en la nube, y que no hay telemetría, cuentas ni
+  actualizaciones automáticas.
+- **`docs/NOTETAKER.md`**: diseño del notetaker de reuniones (etapa 6 del
+  ROADMAP): qué se guarda, cómo se trocea una reunión larga y comparativa de
+  separar hablantes en local. Solo documento, ni una línea de código.
+- **`docs/FIRMA.md`**: decisión sobre firmar los binarios (Azure Artifact
+  Signing o un IV de SSL.com) con el orden de firma para cuando se compre. No
+  se ha comprado nada ni se ha firmado ningún binario.
+- **`docs/PLAN-1.0.md`**: fecha objetivo y criterio de aceptación por cada
+  ticket abierto hasta la 1.0.
+- **`scripts/publish-doc.sh`**: copia el árbol al clon público y sanea la
+  documentación (marcas de sección, ids internos, tipografía) antes de
+  publicar; no borra el workflow de CI ni publica `tickets/`.
+
+### Cambiado
+
+- **La IA viene apagada por defecto**: `Config::default.ai_mode` es `Off`.
+  Un `config.json` ya guardado se respeta (sin `ai_mode`, se deriva de
+  `ai_correction_enabled` como antes). Test nuevo que falla si el default
+  vuelve a `Correccion`.
+- **Fuera el instalador offline** (`silb-<v>-offline-setup.exe`) de la release:
+  `packaging/build-installers.sh` produce los cinco artefactos (pack CUDA,
+  binarios sueltos de CPU y Vulkan, instalador normal y online total) y el
+  offline no se sube. El modo `/DMyOffline` sigue en `packaging/silb.iss` para
+  quien se lo compile a mano. README y `docs/EMPAQUETADO.md` lo pasan a
+  histórico.
+- Toolchain fijado en 1.91 (`rust-toolchain.toml`): 1.94 provoca un ICE en
+  Linux y 1.88 no tiene `File::try_lock`.
+
+### Corregido
+
+- **Un ICD de Vulkan roto ya no tumba la app** (`src/vulkan_icd.rs`): al
+  arrancar se sondea cada manifiesto en un proceso hijo y los que no dan
+  dispositivo se le quitan al cargador con `VK_LOADER_DRIVERS_DISABLE`; sin
+  ninguno utilizable, whisper va en CPU. Si el usuario fijó `VK_ICD_FILENAMES`
+  o `VK_DRIVER_FILES`, manda su ajuste.
+- **Hotkey de Hyprland**: `docs/PORT-LINUX/HOTKEY-HYPR.md` cambia el camino que
+  no podía funcionar (`echo toggle > socket`) por un guion con `python3` y
+  `connect`.
+- **Mensaje de fallo del instalador online** (`packaging/silb.iss`): ya no
+  remite al instalador offline retirado; manda al instalador normal o a los
+  binarios sueltos con su `.sha256`. Nota en `docs/GUIA-USUARIO.md`.
+- **El test de instancia única** ya puede pasar sin la app cerrada.
+
+### Notas
+
+- Prerelease de prueba: los binarios no van firmados (ver `docs/FIRMA.md`).
+- Linux: el AppImage de esta versión es el de CPU; el AppImage Vulkan está
+  compilado pero aún sin probar en una Radeon y no se publica.
+
+## [0.9.1] - 2026-12-13
+
+Versión de prueba del camino "todo se descarga": un instalador de 9,73 MiB que
 **no lleva ningún binario de la app dentro**. El instalador normal y el offline
 siguen existiendo y funcionando igual; esto es un cuarto artefacto para probar
 el modelo de la 1.0 sin quitarle la red de seguridad a nadie.
@@ -43,7 +107,7 @@ el modelo de la 1.0 sin quitarle la red de seguridad a nadie.
 - Probado con los tres caminos (CPU, Vulkan y CUDA con runtime) instalando en
   silencio contra un servidor local y comprobando `backend.txt`.
 
-## [0.9.0] — 2026-11-08
+## [0.9.0] - 2026-11-08
 
 La 0.9 abre la app a la **GPU de AMD e Intel**: hasta ahora el instalador solo
 sabía de NVIDIA y quien tenía una Radeon acababa en CPU. Sin cambios en el
@@ -52,35 +116,36 @@ formato del `config.json`.
 ### Añadido
 
 - **Backend Vulkan de whisper.cpp** (`cargo build --release --features vulkan`).
-  El mismo `silb.exe` acelera con cualquier GPU que hable Vulkan (AMD, Intel y
-  también NVIDIA); es autónomo (solo necesita la `vulkan-1.dll` que instala el
-  driver) y no exige toolkit de ningún fabricante. Comprobado en una RTX 4070:
+  Un mismo `silb.exe` acelera con cualquier GPU que hable Vulkan (AMD, Intel y
+  también NVIDIA); es autónomo -solo necesita la `vulkan-1.dll` que instala el
+  driver- y no exige toolkit de ningún fabricante. Comprobado en una RTX 4070:
   RTF 0,077 en caliente, y caída limpia a CPU si el ICD de Vulkan falla.
 - **El instalador detecta AMD/Intel y pone el binario Vulkan**
   (`packaging/silb.iss`). Tres caminos, un solo `silb.exe` instalado:
 
   | Equipo | Binario | Descarga |
   |---|---|---|
-  | GPU NVIDIA | `silb-cuda.exe` + runtime CUDA 12 | 30 MB + 421 MB de runtime la primera vez |
+  | GPU NVIDIA | `silb-cuda.exe` + runtime CUDA 12 | 50 MB + 415 MB de runtime la primera vez |
   | GPU AMD o Intel | `silb-vulkan.exe` | ninguna |
   | sin GPU / renuncia | `silb-cpu.exe` | ninguna |
 
-  El exe Vulkan viaja **dentro** del instalador, así que el normal sube de 15 MB
-  a 21 MB (20,73 MiB medidos): es el precio de que AMD funcione sin red y sin
+  El exe Vulkan viaja **dentro** del instalador, así que el normal sube de ~15 MB
+  a ~21 MB (20,73 MiB medidos): es el precio de que AMD funcione sin red y sin
   elegir nada. La oferta del CUDA sigue siendo solo para NVIDIA y su texto
   aclara que AMD e Intel no descargan nada. `backend.txt` escribe
-  `backend=vulkan` y `gpu=<nombre>` cuando toca.
-- **El runtime CUDA ya no viaja en cada release.** Las tres DLL (772 MB, 421 MB
+  `backend=vulkan` + `gpu=<nombre>` cuando toca.
+- **El runtime CUDA ya no viaja en cada release.** Las tres DLL (772 MB, ~421 MB
   comprimidas) no cambian entre versiones: van en un asset fijo aparte
   (`silb-cuda-runtime-12.exe`, release `cuda-runtime-12`) que el instalador
-  descarga una sola vez. El pack de cada versión queda en el `silb-cuda.exe`
-  (30 MB en vez de 465), así que actualizar cuesta 30 MB y no 465. La 0.9.0
-  sigue llevando su instalador offline completo: es la última que lo tendrá.
+  descarga **una sola vez**. El pack de cada versión queda en el `silb-cuda.exe`
+  (30 MB en vez de 465), así que una actualización se baja 30 MB y no 465. La
+  0.9.0 sigue llevando su instalador **offline** completo (la última que lo
+  tendrá: a partir de la 1.0 todo se descarga al instalar).
 - **Ganchos de prueba del instalador**: `/FORCEVULKAN` (fuerza el camino Vulkan)
   y `WHISPR_GPU_OVERRIDE` (variable de entorno que sustituye el nombre de GPU
   detectado por WMI: permite probar la rama AMD en un equipo sin AMD).
 
-## [0.8.1] — 2026-11-04
+## [0.8.1] - 2026-11-04
 
 Arregla dos fallos de la descarga de la 0.8.0. No cambia el formato del
 `config.json`.
@@ -91,15 +156,15 @@ Arregla dos fallos de la descarga de la 0.8.0. No cambia el formato del
   empaquetaron con un `silb.exe` compilado antes del cambio de versión, así que
   dentro del instalador viajaba un binario que decía 0.7.2. Recompilado: la
   versión que enseña la app es la que declara `Cargo.toml`.
-- **«No se encuentra el punto de entrada del procedimiento
-  `__kmpc_dispatch_deinit` en `ggml-base.dll`» al encender la corrección con
+- **"No se encuentra el punto de entrada del procedimiento
+  `__kmpc_dispatch_deinit` en `ggml-base.dll`" al encender la corrección con
   IA.** El servidor embarcado heredaba el `PATH` del usuario y el cargador de
-  backends de ggml recogía el primer `ggml-*.dll` que encontraba —el llama.cpp
-  de winget, el de Ollama o cualquier otra instalación—, mezclando dos builds.
+  backends de ggml recogía el primer `ggml-*.dll` que encontraba -el llama.cpp
+  de winget, el de Ollama o cualquier otra instalación-, mezclando dos builds.
   Ahora el proceso hijo sólo ve sus propias carpetas: `vendor/llama` y, si
   existe, `vendor/llama/cuda`.
 
-## [0.8.0] — 2026-11-04
+## [0.8.0] - 2026-11-04
 
 Primera versión **publicada** con el instalador que se adapta al equipo. Agrupa
 lo que quedó sin publicar de la 0.7.1 y la 0.7.2 (modo Reescritura, instrucción
@@ -114,7 +179,7 @@ para el usuario, una sola app**. Sin cambios en el formato del `config.json`.
     NVIDIA se baja el pack de CUDA del release (**442,71 MiB**, verificado con
     SHA-256) y lo aplica; si no hay GPU, no hay red, el hash no cuadra o el
     usuario dice que no, instala en CPU, escribe `backend.txt` con
-    `backend=cpu` y avisa «Sin aceleración por GPU: se puede añadir después.».
+    `backend=cpu` y avisa "Sin aceleración por GPU: se puede añadir después.".
     Nunca aborta la instalación.
   - `silb-0.8.0-offline-setup.exe` (**444,54 MiB**): las dos versiones dentro
     (CPU y CUDA con su runtime). Para equipos sin red; decide al instalar.
@@ -128,17 +193,17 @@ para el usuario, una sola app**. Sin cambios en el formato del `config.json`.
   `cublasLt64_12`, que la segunda importa estáticamente). Sin ellas el binario
   CUDA no arrancaba en un equipo sin kit CUDA.
 - **Selector de color con muestras**: una fila de muestras clicables en cada
-  campo de la paleta (fondo, acento, textos…) aplica y guarda el color al
+  campo de la paleta (fondo, acento, textos...) aplica y guarda el color al
   instante. El campo hexadecimal se queda como opción avanzada.
 
 ### Corregido
 
 - **La paleta de colores no se aplicaba.** Iced evalúa los estilos de los
-  widgets **al dibujar**, después de que `view()` devuelva; el override de la
+  widgets **al dibujar**, después de que `view` devuelva; el override de la
   paleta se soltaba al salir de la vista, así que al pintar se volvían los
   colores de serie y cambiar un hex no se notaba en nada (tarjetas, botones,
   campos) salvo en los textos que la vista calcula por su cuenta. Ahora
-  `WhisprApp::view()` deja la paleta puesta y el `Theme` de la ventana principal
+  `WhisprApp::view` deja la paleta puesta y el `Theme` de la ventana principal
   sale de la paleta resuelta.
 - **El desinstalador deja limpio `{app}`** cuando se instaló el pack: las tres
   DLL del runtime se borran con `[UninstallDelete]` (antes quedaban 772 MB en
@@ -146,11 +211,11 @@ para el usuario, una sola app**. Sin cambios en el formato del `config.json`.
 
 ### Cambiado
 
-- Fuera el segundo instalador que el usuario tenía que elegir (el «de CUDA») y
-  el define que lo generaba: el usuario ya no tiene que saber si su equipo «es
-  CPU o CUDA».
+- Fuera el segundo instalador que el usuario tenía que elegir (el "de CUDA") y
+  el define que lo generaba: el usuario ya no tiene que saber si su equipo "es
+  CPU o CUDA".
 
-## [0.7.2] — 2026-10-29
+## [0.7.2] - 2026-10-29
 
 La instrucción que se le manda a la IA deja de estar cerrada en el código: en
 Ajustes → Corrección IA se puede escribir la que quieras. Sin cambios en el
@@ -163,8 +228,8 @@ formato de la config (un `config.json` antiguo se lee igual).
   instrucción de serie del modo elegido (`Corrección` o `Reescritura`); si el
   campo está vacío, se usa la de serie. Es un solo campo para los dos modos:
   cambiarlo cambia el del modo que tengas puesto.
-- **«Poner la de serie»**: rellena el editor con la instrucción de serie del
-  modo activo, para editarla desde ahí en vez de copiarla a mano. **«Vaciar»**
+- **"Poner la de serie"**: rellena el editor con la instrucción de serie del
+  modo activo, para editarla desde ahí en vez de copiarla a mano. **"Vaciar"**
   lo deja vacío, que es volver a la de serie.
 - El texto se guarda en el `config.json` como `ai_custom_prompt`; vacío no se
   escribe, así que el fichero queda igual que antes.
@@ -172,24 +237,24 @@ formato de la config (un `config.json` antiguo se lee igual).
 ### Límite (importante)
 
 - **La instrucción propia no desactiva las comprobaciones del dictado.** El
-  guard numérico (aplicar «83 digo 84» antes de llamar al modelo), el de
+  guard numérico (aplicar "83 digo 84" antes de llamar al modelo), el de
   meta-lengua y el anti-truncación (si la respuesta se queda por debajo del
   50 % de las palabras en Reescritura, se descarta) siguen igual: son la red de
   seguridad del texto que dictas. Solo cambia el texto que se manda al modelo.
 
-## [0.7.1] — 2026-10-29
+## [0.7.1] - 2026-10-29
 
-Versión del **modo Reescritura**: la IA deja de limitarse a arreglar los «digo X»
+Versión del **modo Reescritura**: la IA deja de limitarse a arreglar los "digo X"
 y pasa a devolver el turno entero bien escrito, si se le pide. Sin cambios en el
-formato de la config: un `config.json` antiguo se lee tal cual (ver «Cambiado»).
+formato de la config: un `config.json` antiguo se lee tal cual (ver "Cambiado").
 
 ### Añadido
 
-- **Modo «Reescritura»** (`AiMode::Reescritura`). La IA recibe el turno completo
+- **Modo "Reescritura"** (`AiMode::Reescritura`). La IA recibe el turno completo
   y devuelve ese mismo texto limpio y puntuado: sin muletillas, sin
-  repeticiones y sin las auto-correcciones que dijiste en voz alta («me duele la
-  cabeza y bueno el otro día allá por el 84… digo una experiencia asombrosa» →
-  una sola frase bien escrita, con el 84 y sin «digo»). Antes la IA solo actuaba
+  repeticiones y sin las auto-correcciones que dijiste en voz alta ("me duele la
+  cabeza y bueno el otro día allá por el 84... digo una experiencia asombrosa" →
+  una sola frase bien escrita, con el 84 y sin "digo"). Antes la IA solo actuaba
   cuando veía una corrección; ahora, en este modo, actúa en cada turno.
 - **Tres modos en Ajustes → Corrección IA**: `Desactivada` / `Corrección` /
   `Reescritura` (`AiMode::ALL`). Cada uno con su explicación de una línea. Con
@@ -199,17 +264,17 @@ formato de la config: un `config.json` antiguo se lee tal cual (ver «Cambiado»
   reescribir**. Los tres pequeños siguen ahí igual. Si eliges Reescritura con
   uno de los pequeños, Ajustes lo avisa: devuelven el texto sin tocar o una
   lista de reglas.
-- **Aviso al reescribir**: el panel de la corrección dice «Reescrito IA: «antes»
-  → «después»» en vez de presentarlo como una auto-corrección, y la fila de
+- **Aviso al reescribir**: el panel de la corrección dice "Reescrito IA: "antes"
+  → "después"" en vez de presentarlo como una auto-corrección, y la fila de
   estado nombra el modo (`Reescritura IA`).
 
 ### Cambiado
 
 - **El guard de números se aplica ANTES del modelo** (`precondition_numeric`).
-  Era el fallo de fondo: si el turno llegaba con «83 digo 84», el modelo escribía
-  «83 o el 84» (se inventa la disyuntiva) y se perdía una corrección que el
-  código sabía hacer bien. Ahora el guard determinista deja el turno en «84» y
-  al modelo solo le llega el texto ya arreglado: sale limpio, sin «digo» y algo
+  Era el fallo de fondo: si el turno llegaba con "83 digo 84", el modelo escribía
+  "83 o el 84" (se inventa la disyuntiva) y se perdía una corrección que el
+  código sabía hacer bien. Ahora el guard determinista deja el turno en "84" y
+  al modelo solo le llega el texto ya arreglado: sale limpio, sin "digo" y algo
   más rápido (0,43 s → 0,37 s).
 - **Listón de recorte por modo** (`min_words_ratio`): la protección contra
   resúmenes exige el 60 % de las palabras en `Corrección` y baja al **50 %** en
@@ -217,7 +282,7 @@ formato de la config: un `config.json` antiguo se lee tal cual (ver «Cambiado»
   oliendo a resumen y se tira.
 - **`config.json` compatible**: el campo nuevo `ai_mode` se deriva del antiguo
   `ai_correction_enabled` (`true` → `Correccion`, `false` → `Off`), y
-  `ai_correction_enabled()` pasa a significar «modo distinto de Off». Quien
+  `ai_correction_enabled` pasa a significar "modo distinto de Off". Quien
   venga de la 0.7.0 no nota nada.
 
 ### Corregido
@@ -225,7 +290,7 @@ formato de la config: un `config.json` antiguo se lee tal cual (ver «Cambiado»
 - **Se tiraba la corrección numérica buena** cuando la respuesta del modelo
   traía meta-lengua. Ahora el texto que se escribe es el mejor de los dos (el
   dictado pasado por el guard o la respuesta limpia del modelo) y los fallbacks
-  vuelven a ese texto, no al bruto: un «83 digo 84» ya no se queda con las dos
+  vuelven a ese texto, no al bruto: un "83 digo 84" ya no se queda con las dos
   cifras ni con la marca.
 
 ### Verificado
@@ -233,15 +298,15 @@ formato de la config: un `config.json` antiguo se lee tal cual (ver «Cambiado»
 - `cargo test`: **352 correctos, 0 fallos, 1 ignorado** (eran 345 en la 0.7.0).
   `cargo check` sin errores, con los dos avisos conocidos de `src/hotkey.rs`.
 - Prueba real contra `llama-server` con Qwen3-4B-Instruct-2507 (RTX 4070): la
-  frase del ejemplo sale sin «digo», con el «84» y en **0,37–0,53 s por turno**.
-  Con el guard delante, «83 digo 84» → «allá por el 84» en 166 ms; sin el guard,
-  el 4B escribe «83 o el 84» y el fallo se reproduce.
+  frase del ejemplo sale sin "digo", con el "84" y en **0,37-0,53 s por turno**.
+  Con el guard delante, "83 digo 84" → "allá por el 84" en 166 ms; sin el guard,
+  el 4B escribe "83 o el 84" y el fallo se reproduce.
 - Límites conocidos: en Reescritura el modelo **no debe resumir** (el prompt lo
   prohíbe y el listón del 50 % lo vigila) y **puede inventar disyuntivas** con
-  los números que no vienen del guard (dichos con palabras: «tres mil», «cuarenta
-  y ocho»), porque la protección numérica solo entiende dígitos y la lista corta.
+  los números que no vienen del guard (dichos con palabras: "tres mil", "cuarenta
+  y ocho"), porque la protección numérica solo entiende dígitos y la lista corta.
 
-## [0.7.0] — 2026-10-29
+## [0.7.0] - 2026-10-29
 
 Versión de **comodidad**: el modelo que corrige ya no se busca a mano. Se elige
 en un desplegable dentro de Ajustes y la app lo baja de Hugging Face sola. Sin
@@ -250,16 +315,16 @@ todo lo suyo.
 
 ### Añadido
 
-- **El modelo de IA se elige en un desplegable.** El campo de texto «Modelo IA
-  local» pasa a ser una lista con tres modelos pequeños probados: Qwen2.5-0.5B
+- **El modelo de IA se elige en un desplegable.** El campo de texto "Modelo IA
+  local" pasa a ser una lista con tres modelos pequeños probados: Qwen2.5-0.5B
   (~491 MB, el recomendado), Llama 3.2 1B (~808 MB) y Qwen2.5-1.5B (~1,1 GB,
-  el más fiel). Al lado está **«Otro (repo o URL de Hugging Face)…»**, que abre
+  el más fiel). Al lado está **"Otro (repo o URL de Hugging Face)..."**, que abre
   un campo para pegar `owner/repo` o la dirección de un `.gguf`.
-- **Botón «Descargar».** Si el modelo elegido no está en el disco, el bloque
+- **Botón "Descargar".** Si el modelo elegido no está en el disco, el bloque
   enseña el botón con lo que ocupa y lo baja a
-  `%APPDATA%\whispr-open\models-llm\` con progreso («Descargando… 123 MB de
-  491 MB (25 %)»); si el servidor no dice el tamaño, lo dice tal cual en vez de
-  inventarse un total. Al terminar avisa («Listo: … ya está en models-llm.») y
+  `%APPDATA%\whispr-open\models-llm\` con progreso ("Descargando... 123 MB de
+  491 MB (25 %)"); si el servidor no dice el tamaño, lo dice tal cual en vez de
+  inventarse un total. Al terminar avisa ("Listo: ... ya está en models-llm.") y
   vuelve a arrancar el servidor de IA por el camino de siempre. Si el fichero
   ya estaba, no ofrece descargarlo.
 - `src/llm.rs`: entender una referencia de Hugging Face (`parse_hf_ref`), mirar
@@ -270,7 +335,7 @@ todo lo suyo.
 ### Cambiado
 
 - **Escribir a mano es la excepción.** El campo libre solo aparece detrás de
-  «Otro»; el camino normal es elegir de la lista.
+  "Otro"; el camino normal es elegir de la lista.
 - **La descarga no toca el dictado.** El progreso y los fallos viven en el
   bloque de Ajustes: una red caída deja un aviso ahí y el dictado sigue igual.
 - **Limpieza del repo**: fuera el cuaderno de trabajo y los informes sueltos que
@@ -296,7 +361,7 @@ todo lo suyo.
   medias** (cada intento empieza de cero) y **solo se aceptan GGUF públicos**;
   si el repo no trae ninguno, se avisa y no se baja nada.
 
-## [0.6.0] — 2026-10-29
+## [0.6.0] - 2026-10-29
 
 Versión de **peso y port**: el instalador pasa de 549 MB a 15 MB y el port a
 Linux se puede probar de verdad. Sin cambios en el formato de datos ni en la
@@ -329,7 +394,7 @@ config: actualizar por encima de una 0.5.0 no pide reconfigurar nada.
 
 - **Selector de micrófono en Linux**: el host de audio lista todo el zoo de
   plugins de ALSA (`null`, `lavrate`, `speexrate`, `jack`, `oss`, `upmix`,
-  `vdownmix`, `usbstream`…) como si fueran micrófonos. Ahora solo aparecen la
+  `vdownmix`, `usbstream`...) como si fueran micrófonos. Ahora solo aparecen la
   entrada por defecto (`default`, `pipewire`, `pulse`) y los PCM de tarjeta
   (`hw:`, `plughw:`, `sysdefault:`, `front:`).
 - **El log dice qué micrófono se abre** (`dispositivo de entrada: «…»`): antes
@@ -346,11 +411,11 @@ config: actualizar por encima de una 0.5.0 no pide reconfigurar nada.
 
 - `cargo test`: 341 correctos en Windows, 0 fallos (1 ignorado); suite completa
   también en verde en Linux (Ryzen 5 PRO 5650U, Arch).
-- Rendimiento con el modelo `small` y `beam=5`: en CPU (6 hilos) 0,21–0,63 de
-  tiempo real según la duración del audio; en GPU (RTX 4070) 0,06–0,21, es
-  decir **3–4× más rápido**.
+- Rendimiento con el modelo `small` y `beam=5`: en CPU (6 hilos) 0,21-0,63 de
+  tiempo real según la duración del audio; en GPU (RTX 4070) 0,06-0,21, es
+  decir **3-4× más rápido**.
 
-## [0.5.0] — 2026-10-26
+## [0.5.0] - 2026-10-26
 
 Primera versión que **compila y arranca en Linux** además de Windows. Sin
 cambios de formato de datos: la config y los modelos siguen en
@@ -383,7 +448,7 @@ cambios de formato de datos: la config y los modelos siguen en
   `cargo test` en Ubuntu), **no** todavía en una sesión Wayland real: la
   primera prueba de micrófono + inyección en Hyprland queda pendiente.
 
-## [0.4.0] — 2026-10-19
+## [0.4.0] - 2026-10-19
 
 `%APPDATA%\whispr-open`.
 
@@ -423,7 +488,7 @@ cambios de formato de datos: la config y los modelos siguen en
   CUDA opcional añade ~656 MB). Los binarios no viajan en el repo: se copian
   con `packaging/vendor-llama.sh`.
 
-## [0.3.0] — 2026-09-11
+## [0.3.0] - 2026-09-11
 
 Primera release pensada para gente de fuera: instalador, icono de producto y
 personalización completa dentro del binario.
@@ -432,8 +497,8 @@ personalización completa dentro del binario.
 
 - **Instalador Inno Setup** (`packaging/whispr-open.iss`): instala en
   `%LOCALAPPDATA%\Programs\WhisprOpen` **sin administrador**, con acceso
-  directo (menú Inicio + escritorio opcional), entrada correcta en «Agregar o
-  quitar programas» y desinstalador que pregunta si borrar config y modelos.
+  directo (menú Inicio + escritorio opcional), entrada correcta en "Agregar o
+  quitar programas" y desinstalador que pregunta si borrar config y modelos.
   Salida: `whispr-open-0.3.0-setup.exe` (~23 MiB con LZMA2/ultra64).
 - **Icono multirresolución** (16/24/32/48/64/128/256, `#7C6CFF`) generado por
   código (`assets/build_icon.py`, invocado desde `build.rs`) e incrustado en
@@ -450,7 +515,7 @@ personalización completa dentro del binario.
 - La documentación de cierre queda en `INFORME-CIERRE.md` y
   `docs/EMPAQUETADO.md` (medidas reales de tamaño y RAM).
 
-## [0.2.0] — 2026-09-11
+## [0.2.0] - 2026-09-11
 
 Reescritura a **escritorio nativo** (Rust + Iced + whisper.cpp). Adiós web.
 
@@ -470,7 +535,7 @@ Reescritura a **escritorio nativo** (Rust + Iced + whisper.cpp). Adiós web.
 - Licencia MIT, `docs/ARQUITECTURA.md` para quien llega nuevo, guía de
   usuario ampliada y doc-comments en español en funciones y tipos públicos.
 
-## [0.1.0] — 2026-09-02 (rama `main`)
+## [0.1.0] - 2026-09-02 (rama `main`)
 
 Prototipo web (React + Tauri v2 + Whisper WASM): 40 tests. Queda archivado en
 el repo privado `whispr-open`, fuera de este.

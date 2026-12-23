@@ -1,5 +1,10 @@
 # Guía de usuario - Silb
 
+Versión: 0.7.1 · Última revisión: 29/10/2026 (tres modos de IA y modo
+Reescritura, [apartado 3.4](GUIA-USUARIO.html#34-modo-reescritura-la-ia-escribe-el-turno-entero); antes: 24/09/2026, secciones de la ventana principal,
+imágenes propias que ya no se pierden al vaciar Descargas y dónde está el
+registro; antes: 11/09/2026, colores editables) y la especificación
+`docs/CORRECCION-VOZ.md`.
 
 Silb es un dictado por voz local: hablas, la app transcribe y escribe el texto
 donde tengas el cursor. Además, **corrige lo que dices mientras dictas**: si te
@@ -100,7 +105,7 @@ hay **tres modos** en Ajustes → Corrección IA:
 | Modo | Qué hace |
 |---|---|
 | **Desactivada** | El dictado se escribe tal cual. |
-| **Corrección** | Solo arregla las auto-correcciones ("digo X"). Es lo de los apartados [3.1](GUIA-USUARIO.html#31-corregirte-sobre-la-marcha-mismo-chorro-de-voz) y [3.2](GUIA-USUARIO.html#32-corregir-el-turno-anterior-cross-turn). |
+| **Corrección** | Solo arregla las auto-correcciones ("digo X"). Es lo de [apartado 3.1](GUIA-USUARIO.html#31-corregirte-sobre-la-marcha-mismo-chorro-de-voz) y [apartado 3.2](GUIA-USUARIO.html#32-corregir-el-turno-anterior-cross-turn). |
 | **Reescritura** | Reescribe el turno entero: limpio, puntuado, sin muletillas ni auto-correcciones. |
 
 Con **Reescritura** puedes hablar de corrido y sin cuidado:
@@ -265,7 +270,8 @@ guardada ya no existe (por ejemplo, porque borraste la copia a mano), la app lo
 apunta en el registro ("asset desaparecido, cayendo al tema"), vuelve al aspecto
 del tema sin romperse y no deja la ruta muerta en la configuración.
 
-**GIF/WebP animado nativo**: iced 0.13 no lo admite (comprobado en la [página de ideas de interfaz](UI-FUTURA.html#7-registro-con-rotación)). Por eso la animación aquí se hace cambiando frames PNG:
+**GIF/WebP animado nativo**: iced 0.13 no lo admite (comprobado en
+`docs/UI-FUTURA.md` [apartado 7](UI-FUTURA.html#7-registro-con-rotación)). Por eso la animación aquí se hace cambiando frames PNG:
 pierdes la comodidad de un único fichero, pero ganas control fino sobre la
 velocidad y el orden. Cuando la app pase a iced 0.14+, este control se sustituirá
 por el del propio framework.
@@ -297,7 +303,7 @@ por el del propio framework.
   del registro del turno que falló.
 
 El pie de la ventana recuerda siempre dónde está tu voz: "Transcripción
-local - nada sale de tu PC". Si activas la corrección en la nube, el pie lo dice
+local · nada sale de tu PC". Si activas la corrección en la nube, el pie lo dice
 ("la corrección IA usa la nube") - nunca te promete una privacidad que no estás
 usando.
 
@@ -306,3 +312,31 @@ usando.
 - Configuración de Local/Custom/Cloud: `docs/SETUP.md`.
 - Diseño del corrector: `docs/CORRECCION-VOZ.md`.
 - Configuración avanzada (`config.json`): README → Configuración avanzada.
+- Qué sale de tu PC y qué no: `docs/PRIVACIDAD.md`.
+
+## 9. La IA viene apagada de serie
+
+Desde esta versión, una instalación nueva arranca con la corrección con IA
+**Desactivada** y no envía nada a ningún modelo hasta que la enciendes en
+Ajustes → Corrección IA. Si ya tenías la corrección o la reescritura
+seleccionadas en tu `config.json`, se respetan tal cual: este cambio no toca lo
+guardado. Si tenías un `config.json` tan viejo que no traía ningún ajuste de IA,
+ahora se queda como Desactivada; activa el modo que quieras en Ajustes →
+Corrección IA.
+
+## 10. Sin GPU: Silb usa CPU
+
+El instalador elige entre tres binarios (CUDA, Vulkan y CPU) según la GPU del
+equipo. Si no hay GPU utilizable -o si se instala a propósito con
+`/FORCECPU`-, la app funciona igual, pero dicta con la CPU: la transcripción
+puede no seguir el tiempo real (tarda más de lo que dura el habla).
+
+- En la pantalla **Dictado** sale el aviso "Sin GPU: Silb usa CPU y puede no
+  seguir el tiempo real. En Ajustes → Avanzado se ve el backend.". Es solo un
+  aviso: no bloquea el dictado. Con CUDA o Vulkan no aparece.
+- Para saber qué backend usa el binario instalado: **Ajustes → Avanzado**, fila
+  "Backend de transcripción" (`cpu`, `cuda` o `vulkan`). El registro también lo
+  anota al cargar el modelo ("backend compilado: cpu").
+- Si el equipo tiene GPU NVIDIA o AMD/Intel y sale `cpu`, seguramente se
+  instaló el binario de CPU o faltan los controladores: reinstalar con el
+  instalador normal y reiniciar suele resolverlo (ver `docs/EMPAQUETADO.md`).

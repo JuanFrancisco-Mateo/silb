@@ -30,7 +30,7 @@ traducciones, documentación, avisos de fallos o ideas.
 - Windows 10/11.
 - Rust con la herramienta de compilación MSVC (`rustup default stable-msvc`).
 - Visual Studio Build Tools con **MSVC** y **CMake** (whisper-rs compila
-  whisper.cpp, que está en C, en la primera compilación, y esa tarda 5–10 min).
+  whisper.cpp, que está en C, en la primera compilación, y esa tarda 5-10 min).
 
 ```powershell
 git clone https://github.com/<tu-usuario>/silb.git
@@ -55,7 +55,7 @@ cargo run --release
 
 ## Estilo
 
-- **Commits en español**, con el formato `tipo(ámbito): mensaje` — por ejemplo
+- **Commits en español**, con el formato `tipo(ámbito): mensaje` - por ejemplo
   `fix(llm): el guard numérico caza el numeral viejo en frases naturales`.
   Explica el *porqué*, no el *qué*.
 - Mejor cambios pequeños y fáciles de revisar; una PR = una idea.

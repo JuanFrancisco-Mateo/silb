@@ -59,7 +59,7 @@ de la app → `%LOCALAPPDATA%\LlamaCPP\llama-server.exe` → PATH de Windows.
 ### 3. Comprobar
 
 - Abre la app: el aviso de estado debe pasar de "comprobando..." a
-  **"● Corrección IA: activa - ornith-1.0-9b"**.
+  **"● Corrección IA: activa · ornith-1.0-9b"**.
 - El registro del servidor (si algo falla) está en
   `%APPDATA%\whispr-open\llama-server.log`.
 - Si apagas la corrección con IA, **el modelo se descarga de la memoria**

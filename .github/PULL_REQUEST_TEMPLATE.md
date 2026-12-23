@@ -1,6 +1,6 @@
 ## Qué cambia
 
-<!-- Describe el cambio en 1–3 frases. Explica el *porqué*, no solo el *qué*. -->
+<!-- Describe el cambio en 1-3 frases. Explica el *porqué*, no solo el *qué*. -->
 
 ## Por qué
 
@@ -8,7 +8,7 @@
 
 ## Cómo se ha verificado
 
-<!-- Qué has hecho para comprobarlo (tests, pasos manuales, capturas…). -->
+<!-- Qué has hecho para comprobarlo (tests, pasos manuales, capturas...). -->
 
 - [ ] `cargo test` → todo verde
 - [ ] `cargo check` → sin errores

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Empaquetado de Silb en cuatro piezas: runtime CUDA (asset FIJO, se sube una sola
-# vez), pack CUDA (solo el exe, ~30 MB por versión), instalador normal (lleva CPU y
-# Vulkan dentro) e instalador ONLINE TOTAL (no lleva binarios: los baja al instalar).
-# El offline se compila aparte con /DMyOffline.
+# Empaquetado de la release de Silb: runtime CUDA (asset FIJO, se sube una sola
+# vez), pack CUDA (solo el exe, ~30 MB por versión), binarios sueltos de CPU y
+# Vulkan, instalador normal (lleva CPU y Vulkan dentro) e instalador ONLINE TOTAL
+# (no lleva binarios: los baja al instalar).
+# Desde la 1.0 el instalador offline NO se publica: el modo /DMyOffline sigue en
+# silb.iss y se puede compilar a mano, pero este script no lo produce.
 #
 #   bash packaging/build-installers.sh [version]
 #
@@ -25,7 +27,7 @@
 # PACKURL=... sobreescribe la URL que se incrusta (por defecto, la del release).
 set -euo pipefail
 
-VERSION="${1:-0.9.1}"
+VERSION="${1:-0.9.2}"
 ISCC="${ISCC:-${LOCALAPPDATA:-$HOME/AppData/Local}/Programs/Inno Setup 6/ISCC.exe}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/packaging/Output"
@@ -79,6 +81,7 @@ echo "==> instalador online total (no lleva ningún binario)"
   "/DCPUSHA256=$CSHA" "/DVULKANSHA256=$VSHA" "/DRUNTIMESHA256=$RTSHA" packaging/silb.iss
 
 echo
+echo "==> 5 artefactos de la release (más el runtime fijo, que se reutiliza):"
 echo "runtime:    $(stat -c '%s' "$RT") B  sha256 $RTSHA"
 echo "pack:       $(stat -c '%s' "$OUT/$PACK") B  sha256 $SHA"
 echo "cpu suelto: $(stat -c '%s' "$OUT/silb-cpu-$VERSION.exe") B  sha256 $CSHA"

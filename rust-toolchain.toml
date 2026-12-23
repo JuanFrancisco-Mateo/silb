@@ -1,0 +1,7 @@
+# Toolchain FIJO del proyecto. No cambiar a "stable" sin leer
+# docs/PORT-LINUX/SCRIPTS.md §Toolchain: rustc 1.94.0 provoca un ICE
+# (check_mod_deathness) compilando el módulo tray en Linux, y 1.88 no vale
+# porque File::try_lock exige >= 1.89. 1.91.x compila y enlaza en ambos SO.
+[toolchain]
+channel = "1.91"
+components = ["rustfmt", "clippy"]

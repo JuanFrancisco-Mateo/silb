@@ -16,4 +16,5 @@
 # Temporales de sistema
 Thumbs.db
 .DS_Store
-__pycache__/target-cuda/
+__pycache__/
+/target-cuda/
