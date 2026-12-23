@@ -111,7 +111,7 @@
   #ifdef WHISPR_VERSION
     #define MyAppVersion WHISPR_VERSION
   #else
-    #define MyAppVersion GetEnv("WHISPR_VERSION") ? GetEnv("WHISPR_VERSION") : "0.9.2"
+    #define MyAppVersion GetEnv("WHISPR_VERSION") ? GetEnv("WHISPR_VERSION") : "0.9.3"
   #endif
 #endif
 ; Nombre del pack en el release (el mismo que produce /DMyPack).

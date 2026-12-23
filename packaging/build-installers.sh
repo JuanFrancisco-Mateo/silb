@@ -27,7 +27,7 @@
 # PACKURL=... sobreescribe la URL que se incrusta (por defecto, la del release).
 set -euo pipefail
 
-VERSION="${1:-0.9.2}"
+VERSION="${1:-0.9.3}"
 ISCC="${ISCC:-${LOCALAPPDATA:-$HOME/AppData/Local}/Programs/Inno Setup 6/ISCC.exe}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/packaging/Output"

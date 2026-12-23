@@ -11,12 +11,12 @@ que funciona (objetivo ≤25 MiB, sin admin, `%LOCALAPPDATA%\Programs\Silb`), ic
 `.ico` en varios tamaños (16/24/32/48/64/128/256, color `#7C6CFF`, fondo
 transparente) generado por código y metido dentro del `.exe` y en los accesos
 directos, y la versión portable = el propio `.exe` release (sin instalador). Las
-medidas reales de ligereza están abajo ([apartado 8](EMPAQUETADO.html#8-medidas-de-ligereza-reales-r6-11092026)).
+medidas reales de ligereza están abajo (apartado 8).
 
 **Cambios en R7 (Fase 5):** subida de versión 0.2.0 → 0.3.0 (cierre de la fase 5
 con la personalización completa ya dentro del binario final: sección Imágenes en
 Ajustes, colores editables, animación por frames). Medidas reales actualizadas en
-[apartado 8.4](EMPAQUETADO.html#84-decisión-sobre-prerroll-y-carga-del-modelo).
+el apartado 8.4.
 
 ---
 
@@ -27,14 +27,14 @@ Ajustes, colores editables, animación por frames). Medidas reales actualizadas 
 Un único ejecutable que lleva todo dentro, sin instalación.
 
 - Qué hace falta: meter el **icono** dentro del binario (recursos de Windows,
-  ver [apartado 4](EMPAQUETADO.html#4-versionado-semver)) y empaquetar cualquier DLL de runtime que falte.
+  ver apartado 4) y empaquetar cualquier DLL de runtime que falte.
 - Cómo: `cargo build --release` ya genera un binario estático salvo las DLL del
   runtime de MSVC y las de CUDA/whisper. Comprueba con `dumpbin`/`llvm-nm` qué
   DLL necesita y decide si se enlazan dentro o se reparten aparte (una carpeta
   junto al `.exe`).
 - Estado R6: **el `.exe` se reparte tal cual como portable**. Se han medido
   176 MB de RAM en reposo (sin modelo), 486 MB tras dejar cargado el modelo
-  `small`, y 1.213 MB de memoria privada (ver [apartado 8](EMPAQUETADO.html#8-medidas-de-ligereza-reales-r6-11092026)). El `.exe` lleva el icono
+  `small`, y 1.213 MB de memoria privada (ver apartado 8). El `.exe` lleva el icono
   `.ico` dentro y arranca sin pedir permisos de administrador ni nada más allá
   del runtime de MSVC.
 - Ventajas: sin pedir permisos elevados, ideal para probar y para "probar a
@@ -66,7 +66,7 @@ Qué lleva el instalador:
 | `target/release/silb.exe` (tras Personalización I+II+III, feat `image` activada) | 47.178.240 B (44,99 MiB) |
 | `packaging/Output/silb-0.2.0-setup.exe` (R6 inicial, feat `image` desactivada) | 23.769.034 B (22,67 MiB) |
 | `packaging/Output/silb-0.2.0-setup.exe` (tras Personalización III, feat `image` activa) | 24.332.697 B (23,21 MiB) |
-| `packaging/Output/silb-0.3.0-setup.exe` (R7, v0.3.0 con personalización completa) | (medido en [apartado 8.4](EMPAQUETADO.html#84-decisión-sobre-prerroll-y-carga-del-modelo)) |
+| `packaging/Output/silb-0.3.0-setup.exe` (R7, v0.3.0 con personalización completa) | (medido en el apartado 8.4) |
 
 La compresión LZMA2/ultra64 baja el binario de ~45 MiB a ~23 MiB (~52 % del
 original). Objetivo ≤25 MiB: **CUMPLIDO** (1,79 MiB de margen incluso con la
@@ -169,22 +169,33 @@ inventado ningún certificado. La recomendación y los pasos exactos están en
 
 ## 5. Actualizaciones
 
-Opciones, de menos a más trabajo:
+**Hecho en la 0.9.2**: ya no es una opción futura. El diseño y el contrato cerrados
+están en [`ACTUALIZACIONES.md`](ACTUALIZACIONES.html); el código, en
+`src/update.rs` y `src/ui/settings.rs`; la explicación para el usuario, en
+[`GUIA-USUARIO.md`](GUIA-USUARIO.html).
 
-1. **Nada automático (v1)**: el usuario se baja el instalador nuevo a mano.
-   Suficiente mientras haya pocos usuarios.
-2. **Comprobación de versión** (barato): al arrancar, preguntar a una dirección
-   fija (por ejemplo, la release más reciente de GitHub) y avisar "hay versión
-   nueva" con un enlace. Sin descarga automática.
-3. **Actualización automática completa**: 
-   - Portable: algo tipo `self_update`/`sparkle` (reemplazar el binario y volver
-     a lanzarlo). `self_replace` + un descargador.
-   - Instalador Inno: Inno Download Plugin, o descargar el `Setup.exe` y
-     relanzarlo.
-   - MSIX: lo actualiza el propio sistema.
+- **Buscar**: Ajustes → Actualizaciones pide la lista de releases a
+  `api.github.com` (`GET /repos/JuanFrancisco-Mateo/silb/releases?per_page=20`,
+  no `/releases/latest`, que ignora las pre-releases) y la compara con la versión
+  de `Cargo.toml` con semver; una pre-release cuenta si es mayor (`1.0.0-rc.1` <
+  `1.0.0`). Solo entran releases publicadas con tag `vX.Y.Z` que traigan los dos
+  assets.
+- **Descargar**: baja `silb-<v>-setup.exe` (el instalador normal, que lleva CPU y
+  Vulkan dentro) y su `.sha256` de `github.com` a
+  `%LOCALAPPDATA%\whispr-open\updates\` y comprueba el SHA-256 antes de
+  ejecutarlo; si no cuadra, borra el fichero y avisa.
+- **Instalar**: lanza el setup con `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
+  después de cerrar la app; no se relanza sola (Silb no está en
+  `RegisterApplicationRestart`), la abre el usuario. Límite conocido: binarios
+  sin firmar ([`FIRMA.md`](FIRMA.md)).
+- **Fuera de alcance en esta ola**: auto-actualización del AppImage Linux (la
+  sección solo enlaza a la página de Releases), MSIX, parches delta y
+  comprobación en segundo plano. No hay telemetría ni consulta de versión al
+  arrancar.
+- **Portable**: el `.exe` suelto se sigue actualizando a mano.
 
-Recomendación: 2 → 3 en ese orden. Las releases de GitHub (tags + ficheros del
-instalador) son el canal natural para la v1.
+Lo que puede venir después, sin fecha: actualización por diferencias y MSIX (lo
+actualizaría el propio sistema).
 
 ---
 
@@ -397,13 +408,13 @@ verifica tamaño y sha256; no va a git).
 
 **Licencia del runtime.** Las tres DLL son redistribuibles: el *CUDA Toolkit
 Supplement to Software License Agreement for NVIDIA Software Development Kits*
-lo dice en apartado 2.2 "Distribution" ("The portions of the SDK that are distributable
-under the Agreement are listed in Attachment A") y en apartado 2.6 "Attachment A", que
+lo dice en el apartado 2.2 "Distribution" ("The portions of the SDK that are distributable
+under the Agreement are listed in Attachment A") y en el apartado 2.6 "Attachment A", que
 incluye `cudart.dll` y `cublas.dll` / `cublasLt.dll` "including certain
 variations of these files that have version number or architecture specific
 information embedded in the file name" - o sea `cudart64_12.dll`,
 `cublas64_12.dll` y `cublasLt64_12.dll`. Texto en `docs.nvidia.com/cuda/eula/`
-(`index.html`, apartado 2.2 y apartado 2.6); se cita tal cual, sin copiar la URL del PDF.
+(`index.html`, apartados 2.2 y 2.6); se cita tal cual, sin copiar la URL del PDF.
 
 **Qué compilar antes.** El instalador normal empaqueta `target/release/silb.exe`
 (build CPU) y `packaging\build\silb-vulkan.exe`; el pack CUDA necesita
@@ -494,7 +505,7 @@ tamaño con el de la base.
 
 El perfil que **se queda en el repo** (`Cargo.toml`) es el base
 (`lto=true, strip=true`): cumple el objetivo de tamaño del instalador (≤25 MiB,
-ver [apartado 1.2.1](EMPAQUETADO.html#121-medidas-reales-del-instalador-r6-11092026)) sin perder velocidad. Cualquiera de las otras variantes se puede
+ver apartado 1.2.1) sin perder velocidad. Cualquiera de las otras variantes se puede
 activar poniendo ajustes de `[profile.release]` en un `~/.cargo/config.toml` o
 con `--config <ruta>` en cada compilación.
 
@@ -504,7 +515,7 @@ Motivos (medidos el 11/09/2026):
 
 1. **El binario ya cumple el objetivo de tamaño** (44,99 MiB con la función
    `image` activa tras la Personalización III; instalador 23,21 MiB tras LZMA,
-   ver [apartado 1.2.1](EMPAQUETADO.html#121-medidas-reales-del-instalador-r6-11092026)).
+   ver apartado 1.2.1).
 2. **`opt-level="z"` ahorra 4,92 MiB (-11,0 %)** - pero penaliza la velocidad: la
    app va sobrada de GPU al transcribir (whisper.cpp + CUDA) y justa de CPU al
    dibujar (Iced 0.13); perder un 11 % de velocidad por 4 MiB no compensa.

@@ -40,8 +40,25 @@ la ventana lo recuerda: "Transcripción local · nada sale de tu PC", y cambia a
 - **Sin telemetría, sin analytics**: ninguna dependencia de analítica en
   `Cargo.toml` y ningún envío de uso.
 - **Sin cuentas ni inicio de sesión**: la app no pregunta quién eres.
-- **Actualizaciones manuales**: no hay auto-actualizador. Te bajas el instalador
-  nuevo cuando quieras.
+- **Sin comprobación de fondo**: no mira versiones al arrancar, ni mientras
+  dictas, ni cada cierto tiempo. Solo cuando pulsas el botón (ver abajo).
+
+## Actualizaciones
+
+Desde Ajustes → Actualizaciones puedes buscar una versión nueva e instalarla, y
+nada de eso ocurre si no lo pides:
+
+- **"Buscar actualizaciones"**: pide la lista de releases a `api.github.com` una
+  vez y la compara con tu versión. Ni telemetría ni comprobaciones periódicas.
+- **"Descargar e instalar"**: baja el instalador (`silb-<v>-setup.exe` y su
+  `.sha256`) de `github.com` a una carpeta local de la app, comprueba el SHA-256
+  publicado contra el del fichero descargado **antes** de ejecutarlo y, si no
+  cuadra, lo borra y te avisa: no se ejecuta.
+- Eso es todo lo que sale del equipo por esta vía: la lista de releases y los dos
+  ficheros. No se envía nada tuyo (ni voz, ni texto, ni identificador).
+
+El diseño completo está en [`ACTUALIZACIONES.md`](ACTUALIZACIONES.html) y la guía
+de uso en [`GUIA-USUARIO.md`](GUIA-USUARIO.html).
 
 ## Lo único que usa internet, y solo si lo pides
 
@@ -49,4 +66,6 @@ la ventana lo recuerda: "Transcripción local · nada sale de tu PC", y cambia a
   pulsas descargar en Ajustes, o descargar `llama-server.exe` del proyecto
   llama.cpp.
 - Hablar con el servidor de corrección, si eliges *Custom* o *Cloud*.
-- Nada más: ni comprobaciones de versión ni latidos.
+- Buscar e instalar una actualización, cuando pulsas los botones de Ajustes →
+  Actualizaciones (arriba).
+- Nada más: ni latidos ni comprobaciones de fondo.

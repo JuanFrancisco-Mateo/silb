@@ -19,7 +19,7 @@
 # hay que construir la imagen (baja el SDK de Vulkan, ~366 MB): cuenta ~20 min.
 set -euo pipefail
 
-VERSION="${1:-0.9.2}"
+VERSION="${1:-0.9.3}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/packaging/Output"
 IMAGE="${IMAGE:-silb-linux-vulkan:22.04}"

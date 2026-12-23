@@ -117,6 +117,51 @@ pub enum LlmDownload {
     Failed(String),
 }
 
+/// Estado de la sección «Actualizaciones» de Ajustes → Avanzado (E20). Solo se
+/// mueve cuando el usuario pulsa «Buscar actualizaciones» o «Descargar e
+/// instalar»: no hay comprobación de fondo (docs/ACTUALIZACIONES.md §5).
+#[derive(Debug, Clone, PartialEq)]
+pub enum UpdateEstado {
+    /// Todavía sin comprobar en esta sesión.
+    SinComprobar,
+    /// Consultando la lista de releases de GitHub.
+    Buscando,
+    /// No hay release publicada más nueva que la instalada.
+    AlDia,
+    /// Hay una versión nueva con instalador; falta bajarla.
+    Disponible(crate::update::ReleaseInfo),
+    /// Bajando y verificando el instalador: bytes y total si el servidor lo dice.
+    Descargando {
+        downloaded: u64,
+        total: Option<u64>,
+    },
+    /// Instalador descargado y verificado que no se lanzó porque había un
+    /// dictado en marcha (se lanza al volver a pulsar sin dictar).
+    ListoParaInstalar {
+        version: String,
+        ruta: std::path::PathBuf,
+    },
+    /// Falló la comprobación, la descarga o el lanzamiento: mensaje de `update.rs`.
+    Error(String),
+}
+
+/// Avisos del hilo de actualizaciones. Llegan por `update_rx` y se atienden en
+/// el `Poll` (igual que `startup_rx`: nunca se bloquea la interfaz).
+#[derive(Debug, Clone)]
+pub enum UpdateEvent {
+    /// Resultado de `update::buscar_actualizacion`.
+    Busqueda(Result<Option<crate::update::ReleaseInfo>, String>),
+    /// Progreso de la descarga del instalador (total = None si no se conoce).
+    Progreso { downloaded: u64, total: Option<u64> },
+    /// Instalador descargado y su SHA-256 verificado.
+    Descargado {
+        version: String,
+        ruta: std::path::PathBuf,
+    },
+    /// Falló la descarga o la verificación.
+    Error(String),
+}
+
 /// Avisos del hilo de arranque (carga de whisper y servidor LLM). Llegan por
 /// `startup_rx` y se atienden en el `Poll` (igual que transcribe_rx/llm_rx:
 /// nunca se bloquea el bucle de la interfaz).
@@ -495,6 +540,15 @@ pub enum Message {
     /// «Reintentar» desde la pantalla de error del arranque: vuelve a empezar
     /// el arranque entero (whisper → LLM).
     RetryStartup,
+    // ── Actualizaciones (Ajustes → Avanzado, E20) ─────────────────────────
+    /// «Buscar actualizaciones»: consulta GitHub en un hilo.
+    UpdateCheckRequested,
+    /// «Descargar e instalar»: baja, verifica y lanza el instalador.
+    UpdateInstallRequested,
+    /// Evento del hilo de actualizaciones (ver [`UpdateEvent`]).
+    Update(UpdateEvent),
+    /// Abre la página de Releases en el navegador (en Linux no se instala aquí).
+    OpenReleasesPage,
 }
 
 /// La aplicación entera: configuración, estado del dictado, la nota editable y
@@ -676,6 +730,13 @@ pub struct WhisprApp {
     /// «Transcripción» («Corrección IA · Qwen3-4B»). Se borra al llegar un turno
     /// nuevo, al editar a mano, al deshacer y al limpiar la nota.
     pub(crate) last_turn_ai: Option<String>,
+    // ── Actualizaciones (E20) ────────────────────────────────────────────
+    /// Estado de la sección «Actualizaciones» (Ajustes → Avanzado).
+    pub(crate) update_estado: UpdateEstado,
+    /// Aviso corto de la misma sección (p. ej. «termina el dictado antes de actualizar»).
+    pub(crate) update_aviso: Option<String>,
+    /// Canal del hilo de actualizaciones (comprobación o descarga en marcha).
+    pub(crate) update_rx: Option<Receiver<UpdateEvent>>,
 }
 
 impl WhisprApp {
@@ -822,6 +883,9 @@ impl WhisprApp {
             recording_started: None,
             device_lost: false,
             pending_turn_note: None,
+            update_estado: UpdateEstado::SinComprobar,
+            update_aviso: None,
+            update_rx: None,
         };
 
         // Hilo de arranque: descarga si hace falta, carga whisper en memoria y
@@ -2109,7 +2173,43 @@ impl WhisprApp {
                 | Message::SettingsSectionSelected(..)
                 | Message::OpenSettingsSection(..)
                 | Message::WindowSectionSelected(..)) => self.handle_palette_settings(m),
-            m @ Message::Poll => self.handle_poll(m),
+            // ── Actualizaciones (Ajustes → Avanzado, E20) ─────────────────
+            m @ (Message::UpdateCheckRequested
+                | Message::UpdateInstallRequested
+                | Message::Update(..)
+                | Message::OpenReleasesPage) => self.handle_updates(m),
+            // El canal de actualizaciones se vacía antes que el resto del `Poll`:
+            // si hay evento se atiende y el resto espera a la vuelta siguiente
+            // (el reloj va a 10 Hz). Va aquí porque el hueco del `Poll` es de
+            // `ui::poll` y la actualización entera vive en `app.rs`.
+            Message::Poll => {
+                // Se vacía TODO el canal en la misma vuelta: una descarga encola
+                // ~100 avisos de progreso y atender uno por tick dejaba el Poll
+                // (config, tope de grabación) hasta ~10 s sin correr.
+                let mut tareas = Vec::new();
+                loop {
+                    let evento = match self.update_rx.as_ref().map(|rx| rx.try_recv()) {
+                        Some(Ok(ev)) => ev,
+                        Some(Err(mpsc::TryRecvError::Empty)) | None => break,
+                        Some(Err(mpsc::TryRecvError::Disconnected)) => {
+                            self.update_rx = None;
+                            if matches!(
+                                self.update_estado,
+                                UpdateEstado::Buscando | UpdateEstado::Descargando { .. }
+                            ) {
+                                self.update_estado = UpdateEstado::Error(
+                                    "el hilo de actualizaciones terminó inesperadamente"
+                                        .to_string(),
+                                );
+                            }
+                            break;
+                        }
+                    };
+                    tareas.push(self.update(Message::Update(evento)));
+                }
+                tareas.push(self.handle_poll(Message::Poll));
+                Task::batch(tareas)
+            }
             m @ (Message::BubbleOpened(..)
                 | Message::BubblePress
                 | Message::BubbleRelease
@@ -2354,6 +2454,183 @@ impl WhisprApp {
             window::change_mode(id, window::Mode::Windowed),
             window::gain_focus(id),
         ])
+    }
+
+    /// Ajustes → Actualizaciones (E20): «Buscar actualizaciones», «Descargar e
+    /// instalar» y los avisos del hilo. La red va en un hilo aparte (`update_rx`)
+    /// para no bloquear la interfaz ni el dictado; nada se baja ni se comprueba
+    /// sin pulsar (docs/ACTUALIZACIONES.md §5).
+    pub(crate) fn handle_updates(&mut self, m: Message) -> Task<Message> {
+        match m {
+            Message::UpdateCheckRequested => self.start_update_check(),
+            Message::UpdateInstallRequested => self.start_update_install(),
+            Message::Update(ev) => self.handle_update_event(ev),
+            Message::OpenReleasesPage => {
+                let url = format!("https://github.com/{}/releases", crate::update::REPO);
+                #[cfg(windows)]
+                let lanzado = std::process::Command::new("cmd")
+                    .args(["/C", "start", "", &url])
+                    .spawn();
+                #[cfg(not(windows))]
+                let lanzado = std::process::Command::new("xdg-open").arg(&url).spawn();
+                if let Err(e) = lanzado {
+                    crate::log!("update", "no se pudo abrir {url}: {e}");
+                }
+                Task::none()
+            }
+            _ => Task::none(),
+        }
+    }
+
+    /// «Buscar actualizaciones»: consulta la lista de releases de GitHub en un
+    /// hilo. No se lanza si ya hay una comprobación o descarga en marcha.
+    fn start_update_check(&mut self) -> Task<Message> {
+        if matches!(
+            self.update_estado,
+            UpdateEstado::Buscando | UpdateEstado::Descargando { .. }
+        ) {
+            return Task::none();
+        }
+        self.update_aviso = None;
+        self.update_estado = UpdateEstado::Buscando;
+        let (tx, rx) = mpsc::channel();
+        self.update_rx = Some(rx);
+        std::thread::spawn(move || {
+            let resultado = crate::update::buscar_actualizacion(crate::update::version_actual());
+            let _ = tx.send(UpdateEvent::Busqueda(resultado));
+        });
+        Task::none()
+    }
+
+    /// «Descargar e instalar»: con una versión nueva encontrada baja y verifica
+    /// el instalador en un hilo (a `app_data_dir()/updates/`); con el instalador
+    /// ya verificado (no se lanzó por haber un dictado en marcha) lo lanza.
+    /// Con un dictado en marcha no hace nada y avisa.
+    fn start_update_install(&mut self) -> Task<Message> {
+        if self.dictado_en_marcha() {
+            self.update_aviso = Some("termina el dictado antes de actualizar".to_string());
+            return Task::none();
+        }
+        self.update_aviso = None;
+        match self.update_estado.clone() {
+            UpdateEstado::Disponible(release) => {
+                self.update_estado = UpdateEstado::Descargando {
+                    downloaded: 0,
+                    total: None,
+                };
+                let (tx, rx) = mpsc::channel();
+                self.update_rx = Some(rx);
+                std::thread::spawn(move || {
+                    // LocalAppData, no Roaming: son ~20 MB de instalador que no
+                    // deben viajar al sincronizar perfiles.
+                    let base = dirs::data_local_dir()
+                        .map(|d| d.join("whispr-open"))
+                        .unwrap_or_else(crate::custom_image::app_data_dir);
+                    let destino = base.join("updates");
+                    let resultado = crate::update::descargar_instalador(
+                        &release,
+                        &destino,
+                        &mut |downloaded, total| {
+                            let _ = tx.send(UpdateEvent::Progreso { downloaded, total });
+                        },
+                    );
+                    let evento = match resultado {
+                        Ok(ruta) => UpdateEvent::Descargado {
+                            version: release.version.clone(),
+                            ruta,
+                        },
+                        Err(e) => UpdateEvent::Error(e),
+                    };
+                    let _ = tx.send(evento);
+                });
+                Task::none()
+            }
+            UpdateEstado::ListoParaInstalar { version, ruta } => {
+                self.lanzar_instalador_actualizacion(&ruta, &version)
+            }
+            _ => Task::none(),
+        }
+    }
+
+    /// Atiende un aviso del hilo de actualizaciones.
+    fn handle_update_event(&mut self, ev: UpdateEvent) -> Task<Message> {
+        match ev {
+            UpdateEvent::Busqueda(Ok(None)) => {
+                self.update_rx = None;
+                self.update_estado = UpdateEstado::AlDia;
+                Task::none()
+            }
+            UpdateEvent::Busqueda(Ok(Some(release))) => {
+                self.update_rx = None;
+                crate::log!("update", "versión nueva disponible: {}", release.version);
+                self.update_estado = UpdateEstado::Disponible(release);
+                Task::none()
+            }
+            UpdateEvent::Busqueda(Err(e)) => {
+                self.update_rx = None;
+                self.update_estado = UpdateEstado::Error(e);
+                Task::none()
+            }
+            UpdateEvent::Progreso { downloaded, total } => {
+                if matches!(self.update_estado, UpdateEstado::Descargando { .. }) {
+                    self.update_estado = UpdateEstado::Descargando { downloaded, total };
+                }
+                Task::none()
+            }
+            UpdateEvent::Descargado { version, ruta } => {
+                self.update_rx = None;
+                // El dictado pudo empezar durante la descarga: si hay uno en
+                // marcha no se cierra la app; el instalador queda listo.
+                if self.dictado_en_marcha() {
+                    self.update_aviso = Some("termina el dictado antes de actualizar".to_string());
+                    self.update_estado = UpdateEstado::ListoParaInstalar { version, ruta };
+                    return Task::none();
+                }
+                self.lanzar_instalador_actualizacion(&ruta, &version)
+            }
+            UpdateEvent::Error(e) => {
+                self.update_rx = None;
+                self.update_estado = UpdateEstado::Error(e);
+                Task::none()
+            }
+        }
+    }
+
+    /// Lanza el instalador ya verificado y cierra la app por su camino normal
+    /// (persiste la config y para el server LLM propio que lanzó ella). Si el
+    /// lanzamiento falla la app sigue abierta con el error y el instalador se
+    /// queda en la carpeta de descargas.
+    fn lanzar_instalador_actualizacion(
+        &mut self,
+        ruta: &std::path::Path,
+        version: &str,
+    ) -> Task<Message> {
+        match crate::update::lanzar_instalador(ruta) {
+            Ok(()) => {
+                crate::log!(
+                    "update",
+                    "instalador {version} lanzado: cerrando la app para instalar"
+                );
+                self.persist_config();
+                self.config_save_deadline = None;
+                crate::llm::kill_launched_server();
+                iced::exit()
+            }
+            Err(e) => {
+                self.update_estado =
+                    UpdateEstado::Error(format!("no se pudo lanzar el instalador: {e}"));
+                Task::none()
+            }
+        }
+    }
+
+    /// ¿Hay un dictado a medias? Con uno en marcha no se instala una
+    /// actualización: la app se cierra para instalar y el turno se perdería.
+    pub(crate) fn dictado_en_marcha(&self) -> bool {
+        dictado_en_marcha(&self.status, self.audio.is_some())
+            || self.transcribe_rx.is_some()
+            || self.llm_rx.is_some()
+            || self.llm_pending.is_some()
     }
 
     /// Suscripciones de iced: el `Poll` de 100 ms (el latido que vacía los
@@ -3456,6 +3733,17 @@ fn remote_endpoint_reason(base_url: &str) -> String {
     )
 }
 
+/// ¿Hay un dictado a medias? Grabando (micro abierto) o con una transcripción o
+/// corrección en vuelo. Lo usa la actualización: con un dictado en marcha no se
+/// baja ni se lanza el instalador («termina el dictado antes de actualizar»).
+fn dictado_en_marcha(status: &Status, audio_activo: bool) -> bool {
+    audio_activo
+        || matches!(
+            status,
+            Status::Recording | Status::Transcribing | Status::Correcting
+        )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3898,5 +4186,18 @@ mod tests {
         // Los avisos se leen: texto que dice qué hacer, no solo color.
         assert!(MicPeakHint::Silent.label().contains("sin señal"));
         assert!(MicPeakHint::Clipping.label().contains("satur"));
+    }
+
+    /// E20: con un dictado en marcha (grabando, transcribiendo o corrigiendo) no
+    /// se actualiza la app; con el dictado parado sí.
+    #[test]
+    fn la_actualizacion_no_se_lanza_con_dictado_en_marcha() {
+        assert!(!dictado_en_marcha(&Status::Idle, false));
+        assert!(!dictado_en_marcha(&Status::Error("x".into()), false));
+        assert!(dictado_en_marcha(&Status::Recording, true));
+        assert!(dictado_en_marcha(&Status::Transcribing, false));
+        assert!(dictado_en_marcha(&Status::Correcting, false));
+        // Micro abierto aunque el estado aún no diga Recording: también cuenta.
+        assert!(dictado_en_marcha(&Status::Idle, true));
     }
 }

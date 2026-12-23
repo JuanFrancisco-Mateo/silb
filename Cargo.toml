@@ -1,6 +1,6 @@
 [package]
 name = "whispr-open"
-version = "0.9.2"
+version = "0.9.3"
 description = "Local open-source dictation workspace (native desktop)"
 authors = ["Whispr Open contributors"]
 edition = "2021"
@@ -76,6 +76,8 @@ rfd = "0.15"
 image = { version = "0.25", default-features = false, features = ["gif"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# SHA-256 del instalador de actualización antes de lanzarlo (ver src/update.rs).
+sha2 = "0.10"
 dirs = "6"
 
 # Dominio (port de la lógica TS)

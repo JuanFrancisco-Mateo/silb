@@ -1,7 +1,8 @@
 # Guía de usuario - Silb
 
-Versión: 0.7.1 · Última revisión: 29/10/2026 (tres modos de IA y modo
-Reescritura, [apartado 3.4](GUIA-USUARIO.html#34-modo-reescritura-la-ia-escribe-el-turno-entero); antes: 24/09/2026, secciones de la ventana principal,
+Versión: 0.7.1 · Última revisión: 23/12/2026 (actualizar Silb desde Ajustes,
+sección 11; antes: 29/10/2026, tres modos de IA y modo
+Reescritura, sección 3.4; antes: 24/09/2026, secciones de la ventana principal,
 imágenes propias que ya no se pierden al vaciar Descargas y dónde está el
 registro; antes: 11/09/2026, colores editables) y la especificación
 `docs/CORRECCION-VOZ.md`.
@@ -105,7 +106,7 @@ hay **tres modos** en Ajustes → Corrección IA:
 | Modo | Qué hace |
 |---|---|
 | **Desactivada** | El dictado se escribe tal cual. |
-| **Corrección** | Solo arregla las auto-correcciones ("digo X"). Es lo de [apartado 3.1](GUIA-USUARIO.html#31-corregirte-sobre-la-marcha-mismo-chorro-de-voz) y [apartado 3.2](GUIA-USUARIO.html#32-corregir-el-turno-anterior-cross-turn). |
+| **Corrección** | Solo arregla las auto-correcciones ("digo X"). Es lo de las secciones 3.1 y 3.2. |
 | **Reescritura** | Reescribe el turno entero: limpio, puntuado, sin muletillas ni auto-correcciones. |
 
 Con **Reescritura** puedes hablar de corrido y sin cuidado:
@@ -271,7 +272,7 @@ apunta en el registro ("asset desaparecido, cayendo al tema"), vuelve al aspecto
 del tema sin romperse y no deja la ruta muerta en la configuración.
 
 **GIF/WebP animado nativo**: iced 0.13 no lo admite (comprobado en
-`docs/UI-FUTURA.md` [apartado 7](UI-FUTURA.html#7-registro-con-rotación)). Por eso la animación aquí se hace cambiando frames PNG:
+`docs/UI-FUTURA.md`, apartado 7). Por eso la animación aquí se hace cambiando frames PNG:
 pierdes la comodidad de un único fichero, pero ganas control fino sobre la
 velocidad y el orden. Cuando la app pase a iced 0.14+, este control se sustituirá
 por el del propio framework.
@@ -340,3 +341,38 @@ puede no seguir el tiempo real (tarda más de lo que dura el habla).
 - Si el equipo tiene GPU NVIDIA o AMD/Intel y sale `cpu`, seguramente se
   instaló el binario de CPU o faltan los controladores: reinstalar con el
   instalador normal y reiniciar suele resolverlo (ver `docs/EMPAQUETADO.md`).
+
+## 11. Actualizar Silb
+
+Ajustes → **Actualizaciones** te dice qué versión tienes y si hay otra más nueva
+publicada en GitHub.
+
+1. Pulsa **"Buscar actualizaciones"**. La app pide la lista de releases a GitHub
+   una sola vez y contesta: al día, qué versión nueva hay (con sus notas) o el
+   error si no hay conexión. No comprueba versiones por su cuenta: solo cuando
+   pulsas tú el botón.
+2. Si hay versión nueva, pulsa **"Descargar e instalar"**. Verás el progreso en
+   MB (descargado sobre el total) y la ventana sigue respondiendo mientras baja:
+   la descarga va en segundo plano.
+3. Al acabar la descarga, la app comprueba que el SHA-256 del instalador coincide
+   con el publicado en la release. Si no coincide, borra el fichero y te avisa:
+   el instalador no se ejecuta.
+4. Si coincide, **Silb se cierra** para que el instalador pueda reemplazar el
+   programa; la instalación va en silencio, sin ventanas ni preguntas. Cuando
+   termina, **vuelve a abrir Silb** desde su acceso directo o el menú Inicio (el
+   instalador en silencio no relanza la app por su cuenta).
+
+Avisos:
+
+- **Dictado en marcha**: si estás grabando o en medio de un turno, la app no
+  lanza el instalador y te pide que termines el dictado antes de actualizar.
+- **Binarios sin firmar**: la 1.0 aún no va firmada, así que Windows puede pedir
+  confirmación al ejecutar el instalador (ver `docs/FIRMA.md`).
+- **Linux**: desde la app no se instala nada. La sección de Actualizaciones solo
+  lleva a la página de Releases y te bajas el AppImage a mano.
+- **Instalación con CUDA**: si tienes el pack CUDA (el que baja el instalador
+  online), el instalador normal **conserva la carpeta `cuda\`** y su runtime: el
+  servidor de IA la sigue usando con la GPU, así que ni la actualización ni una
+  reinstalación normal la borran (ver `docs/EMPAQUETADO.md`).
+- **Sin GPU o con el exe portable**: el `.exe` suelto no se actualiza desde
+  Ajustes; se sigue bajando a mano como siempre.

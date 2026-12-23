@@ -12,7 +12,7 @@
 #   silb-<v>-linux-x86_64.tar.gz  el binario suelto, para quien prefiera copiarlo
 set -euo pipefail
 
-VERSION="${1:-0.9.2}"
+VERSION="${1:-0.9.3}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/packaging/Output"
 BIN="$ROOT/target/release/silb"

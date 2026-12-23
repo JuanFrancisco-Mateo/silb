@@ -12,7 +12,7 @@
 # la imagen, el toolchain y compila); después reutiliza la caché de layers.
 set -euo pipefail
 
-VERSION="${1:-0.9.2}"
+VERSION="${1:-0.9.3}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/packaging/Output"
 # Sin esto, docker en Windows busca sus credenciales con docker-credential-desktop

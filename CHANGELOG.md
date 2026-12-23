@@ -4,6 +4,43 @@ Formato inspirado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 Las fechas son de la sesión de cierre correspondiente (rama `native-iced` salvo
 indicación).
 
+## [0.9.3] - 2026-12-23
+
+Versión de las **actualizaciones dentro de la app**: Ajustes → Avanzado →
+"Actualizaciones" comprueba si hay una release nueva, baja el instalador y lo
+verifica por SHA-256 antes de lanzarlo. Sin cambios en el formato de
+`config.json`.
+
+### Añadido
+
+- **Actualizaciones dentro de la app** (Ajustes → Avanzado → "Actualizaciones"):
+  botón "Buscar actualizaciones" (lee la lista de releases de GitHub; no usa
+  `/releases/latest` porque ignora las pre-releases), compara versiones semver,
+  enseña las notas de la release, y "Descargar e instalar" baja
+  `silb-<v>-setup.exe` y su `.sha256` a `%LOCALAPPDATA%\whispr-open\updates\`,
+  comprueba el SHA-256 y lanza el instalador en silencio (`/VERYSILENT
+  /SUPPRESSMSGBOXES /NORESTART`). La app se cierra antes de instalar y se vuelve
+  a abrir a mano; con un dictado en marcha no se lanza. En Linux solo hay enlace
+  a la página de Releases.
+- **`docs/ACTUALIZACIONES.md`**: diseño y contrato (fuente, reglas, API de
+  `src/update.rs`, límites).
+
+### Cambiado
+
+- `src/update.rs` (`REPO`, `ReleaseInfo`, `comparar_versiones`, `elegir_release`,
+  `buscar_actualizacion`, `descargar_instalador`, `lanzar_instalador`...) con la
+  dependencia `sha2` para verificar el hash.
+- `docs/PRIVACIDAD.md` y `docs/GUIA-USUARIO.md` cuentan la única petición de red
+  nueva (lista de releases y descarga del instalador, solo al pulsar).
+
+### Corregido (QA de la ola)
+
+- Se descartan las releases cuyas URLs de assets no sean `https://` (el `.sha256`
+  del mismo origen no protegería en claro).
+- El instalador descargado va a `%LOCALAPPDATA%` (no a Roaming).
+- La interfaz vacía todo el canal de avisos de progreso en cada vuelta (antes
+  atendía uno por tick y retrasaba hasta ~10 s el resto del `Poll`).
+
 ## [0.9.2] - 2026-12-23 (prerelease)
 
 Versión de correcciones sobre la 0.9.1. El formato de `config.json` no cambia

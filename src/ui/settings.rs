@@ -29,7 +29,7 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Padding};
 
 use crate::app::{
     dictionary_list, filler_lists, language_hint, language_label, llm_status_ui, ui_text,
-    FillerCategory, LlmDownload, Message, SettingsSection, WhisprApp,
+    FillerCategory, LlmDownload, Message, SettingsSection, UpdateEstado, WhisprApp,
 };
 use crate::config::{
     BubbleCorner, BubbleHideTimeout, BubbleSize, BubbleStyle, CorrectionProvider, FontSize,
@@ -1750,7 +1750,7 @@ impl WhisprApp {
         &self,
         c: Chrome,
         ty: DesignType,
-        _t: &UiPalette,
+        t: &UiPalette,
     ) -> Element<'_, Message> {
         let log_path = crate::log::log_path().to_string_lossy().into_owned();
         let debug_on = crate::log::debug_enabled();
@@ -1886,6 +1886,154 @@ impl WhisprApp {
                     ty,
                 ),
             ]),
+            c,
+            ty,
+        ));
+        // ── Actualizaciones (E20) ──────────────────────────────────────────
+        // En Windows se busca, se baja y se instala desde aquí; en Linux solo se
+        // enseña la versión y el enlace a Releases (docs/ACTUALIZACIONES.md §5).
+        // La red va en un hilo (`app.rs`): la vista solo manda mensajes.
+        let version_actual = crate::update::version_actual();
+        let mut update_rows: Vec<Element<'_, Message>> = vec![preference_row(
+            "Versión actual",
+            Some(version_actual),
+            no_control(),
+            c,
+            ty,
+        )];
+        if cfg!(windows) {
+            let ocupado = matches!(
+                self.update_estado,
+                UpdateEstado::Buscando | UpdateEstado::Descargando { .. }
+            );
+            let buscar = button(ui_text("Buscar actualizaciones"))
+                .padding(theme::SECONDARY_BUTTON_PADDING)
+                .style(theme::secondary);
+            let buscar = if ocupado {
+                buscar
+            } else {
+                buscar.on_press(Message::UpdateCheckRequested)
+            };
+            update_rows.push(preference_row(
+                "Buscar actualizaciones",
+                None,
+                buscar.into(),
+                c,
+                ty,
+            ));
+            match &self.update_estado {
+                UpdateEstado::SinComprobar => update_rows.push(note_row(
+                    "Pulsa «Buscar actualizaciones» para mirar si hay una versión nueva \
+                     publicada. No se comprueba nada al arrancar ni de fondo.",
+                    c.faint,
+                    ty,
+                )),
+                UpdateEstado::Buscando => update_rows.push(note_row(
+                    "Comprobando si hay una versión nueva…",
+                    c.faint,
+                    ty,
+                )),
+                UpdateEstado::AlDia => update_rows.push(note_row(
+                    &format!(
+                        "Al día: no hay ninguna versión más nueva que la {version_actual}."
+                    ),
+                    c.faint,
+                    ty,
+                )),
+                UpdateEstado::Disponible(release) => {
+                    let mut titulo = format!(
+                        "Hay una versión nueva: {} (instalada: {version_actual}).",
+                        release.version
+                    );
+                    if release.prerelease {
+                        titulo.push_str(" Es una versión previa (pre-release).");
+                    }
+                    update_rows.push(note_row(&titulo, c.text, ty));
+                    if !release.notes.trim().is_empty() {
+                        update_rows.push(note_row(release.notes.trim(), c.faint, ty));
+                    }
+                    update_rows.push(note_row(
+                        "Al pulsar «Descargar e instalar» se baja y verifica el instalador, \
+                         se cierra la app y se instala la versión nueva.",
+                        c.faint,
+                        ty,
+                    ));
+                    update_rows.push(preference_row(
+                        "Descargar e instalar",
+                        None,
+                        button(ui_text("Descargar e instalar"))
+                            .on_press(Message::UpdateInstallRequested)
+                            .padding(theme::ACTION_BUTTON_PADDING)
+                            .style(theme::primary)
+                            .into(),
+                        c,
+                        ty,
+                    ));
+                }
+                UpdateEstado::Descargando { downloaded, total } => {
+                    update_rows.push(note_row(
+                        &llm_download_text(*downloaded, total.unwrap_or(0)),
+                        c.faint,
+                        ty,
+                    ));
+                    update_rows.push(note_row(
+                        "Al terminar, la app se cerrará para instalar la versión nueva.",
+                        c.faint,
+                        ty,
+                    ));
+                }
+                UpdateEstado::ListoParaInstalar { version, .. } => {
+                    update_rows.push(note_row(
+                        &format!(
+                            "Instalador de la versión {version} descargado y verificado: \
+                             pulsa «Instalar ahora» cuando no estés dictando."
+                        ),
+                        c.faint,
+                        ty,
+                    ));
+                    update_rows.push(preference_row(
+                        "Instalar ahora",
+                        None,
+                        button(ui_text("Instalar ahora"))
+                            .on_press(Message::UpdateInstallRequested)
+                            .padding(theme::ACTION_BUTTON_PADDING)
+                            .style(theme::primary)
+                            .into(),
+                        c,
+                        ty,
+                    ));
+                }
+                UpdateEstado::Error(e) => update_rows.push(note_row(
+                    &format!("No se pudo actualizar: {e}"),
+                    t.err,
+                    ty,
+                )),
+            }
+            if let Some(aviso) = &self.update_aviso {
+                update_rows.push(note_row(aviso, t.warn, ty));
+            }
+        } else {
+            update_rows.push(note_row(
+                "En Linux no se instala desde aquí: entra en la página de Releases y \
+                 baja a mano la versión nueva.",
+                c.faint,
+                ty,
+            ));
+            update_rows.push(preference_row(
+                "Página de Releases",
+                None,
+                button(ui_text("Abrir página de Releases"))
+                    .on_press(Message::OpenReleasesPage)
+                    .padding(theme::SECONDARY_BUTTON_PADDING)
+                    .style(theme::secondary)
+                    .into(),
+                c,
+                ty,
+            ));
+        }
+        col = col.push(section_block(
+            "Actualizaciones",
+            design_card(update_rows),
             c,
             ty,
         ));

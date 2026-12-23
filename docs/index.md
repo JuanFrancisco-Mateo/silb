@@ -10,6 +10,8 @@ hay escrito sobre cómo se usa, cómo está hecho por dentro y cómo se empaquet
 - [SETUP](SETUP.md) - elegir y configurar el corrector con IA (local, propio o
   en la nube).
 - [Privacidad](PRIVACIDAD.md) - qué hace cada modo de IA y qué sale de tu PC.
+- [Actualizaciones](ACTUALIZACIONES.html) - cómo busca, descarga e instala una
+  versión nueva la sección Actualizaciones de Ajustes: fuente, SHA-256 y límites.
 
 ## Para entenderlo
 
